@@ -13267,7 +13267,45 @@ window.generateDetailedStudentReport = function() {
         if (typeof inactiveStudents !== 'undefined') allMyStudentsRaw = allMyStudentsRaw.concat(inactiveStudents);
     }
 
-    let allMyStudents = allMyStudentsRaw.filter(s => window.isStudentCurrentlyActive(s));
+    // 🟢 সিলেক্ট করা সময় (Month / Year / This Week)-এর শুরু ও শেষ তারিখ বের করা হচ্ছে
+    const formatYMD = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    let periodStartStr = '', periodEndStr = '';
+
+    if (selectedMonth === 'this_week') {
+        periodStartStr = formatYMD(weekStart);
+        periodEndStr = formatYMD(now);
+    } else if (selectedMonth === 'all') {
+        periodStartStr = `${selectedYear}-01-01`;
+        periodEndStr = `${selectedYear}-12-31`;
+    } else {
+        const lastDay = new Date(Number(selectedYear), Number(selectedMonth), 0).getDate();
+        periodStartStr = `${selectedYear}-${selectedMonth}-01`;
+        periodEndStr = `${selectedYear}-${selectedMonth}-${String(lastDay).padStart(2, '0')}`;
+    }
+
+    const periodStartTime = new Date(periodStartStr).getTime();
+    const periodEndTime = new Date(periodEndStr).getTime();
+
+    // 🟢 শুধুমাত্র যারা ওই সময়ের মধ্যে Admission নিয়েছিল এবং Active ছিল তাদেরই রাখা হচ্ছে
+    let allMyStudents = allMyStudentsRaw.filter(s => {
+        // ১. Admission Date চেক: সিলেক্ট করা সময় শেষ হওয়ার পর অ্যাডমিশন নিলে বাদ যাবে
+        if (s.joining_date) {
+            const joinTime = new Date(s.joining_date).getTime();
+            if (!isNaN(joinTime) && joinTime > periodEndTime) {
+                return false;
+            }
+        }
+
+        // ২. ওই মাসে/সময়ে স্টুডেন্ট Active ছিল কি না চেক করা হচ্ছে
+        const activeAtStart = window.isStudentCurrentlyActive(s, periodStartStr);
+        const activeAtEnd = window.isStudentCurrentlyActive(s, periodEndStr);
+        const becameActiveDuring = (s.status?.history || []).some(h => {
+            const hTime = new Date(h.date).getTime();
+            return h.status === 'Active' && hTime >= periodStartTime && hTime <= periodEndTime;
+        });
+
+        return activeAtStart || activeAtEnd || becameActiveDuring;
+    });
 
     setTimeout(() => {
         try {
@@ -13282,9 +13320,27 @@ window.generateDetailedStudentReport = function() {
                     <h3 style="margin: 0; color: var(--primary); font-size: 18px;"><i class="fas fa-users"></i> All Students Report</h3>
                     <p style="margin: 5px 0 0 0; color: var(--text-main); font-size: 12px; font-weight: 600;">Time Period: ${periodText}</p>
                     <p style="margin: 5px 0 0 0; font-size: 10px; color: var(--text-muted);"><i class="fas fa-info-circle"></i> Click student name to open full profile.</p>
+                    
+                    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border-color);">
+                        <div onclick="window.showReportCategoryStudents('total')" style="cursor: pointer; background: var(--bg-input); padding: 8px 4px; border-radius: 8px; border: 1px solid var(--border-color);">
+                            <div style="font-size: 10px; color: var(--text-muted); font-weight: 700; text-transform: uppercase;">Total</div>
+                            <div style="font-size: 16px; font-weight: 900; color: var(--primary); margin-top: 2px;">__TOTAL_ST__</div>
+                        </div>
+                        <div onclick="window.showReportCategoryStudents('present')" style="cursor: pointer; background: rgba(16, 185, 129, 0.1); padding: 8px 4px; border-radius: 8px; border: 1px solid rgba(16, 185, 129, 0.3);">
+                            <div style="font-size: 10px; color: var(--success); font-weight: 700; text-transform: uppercase;">Present</div>
+                            <div style="font-size: 16px; font-weight: 900; color: var(--success); margin-top: 2px;">__PRESENT_ST__</div>
+                        </div>
+                        <div onclick="window.showReportCategoryStudents('absent')" style="cursor: pointer; background: rgba(239, 68, 68, 0.1); padding: 8px 4px; border-radius: 8px; border: 1px solid rgba(239, 68, 68, 0.3);">
+                            <div style="font-size: 10px; color: var(--danger); font-weight: 700; text-transform: uppercase;">Absent</div>
+                            <div style="font-size: 16px; font-weight: 900; color: var(--danger); margin-top: 2px;">__ABSENT_ST__</div>
+                        </div>
+                    </div>
                 </div>`;
 
                 let studentFoundCount = 0;
+                let totalPresentStudents = 0;
+                let totalAbsentStudents = 0;
+                window.currentReportStudentLists = { total: [], present: [], absent: [], period: periodText };
 
                 allMyStudents.forEach(student => {
                     if (!student || !student.id) return; 
@@ -13348,6 +13404,14 @@ if(!isNaN(iterDate.getTime())) {
                     }
 
                     studentFoundCount++;
+                    window.currentReportStudentLists.total.push(student);
+                    if (pCount > 0 || notesCount > 0) {
+                        totalPresentStudents++;
+                        window.currentReportStudentLists.present.push(student);
+                    } else {
+                        totalAbsentStudents++;
+                        window.currentReportStudentLists.absent.push(student);
+                    }
 
                     const safeName = student.name || "Unknown";
                     const safeNameForJS = safeName.replace(/'/g, "\\'");
@@ -13433,12 +13497,17 @@ if(!isNaN(iterDate.getTime())) {
                     allHtml += `<div style="color:red; text-align:center; padding: 20px; border: 1px dashed red; border-radius: 8px;">No data found for this period.</div>`;
                 }
                 
+                allHtml = allHtml
+                    .replace('__TOTAL_ST__', studentFoundCount)
+                    .replace('__PRESENT_ST__', totalPresentStudents)
+                    .replace('__ABSENT_ST__', totalAbsentStudents);
+
                 outputDiv.innerHTML = allHtml;
             } else {
                 // ==========================================
                 // INDIVIDUAL STUDENT REPORT VIEW
                 // ==========================================
-                let student = allMyStudents.find(s => String(s.id) === String(studentId));
+                let student = allMyStudentsRaw.find(s => String(s.id) === String(studentId));
                 if (!student) { outputDiv.innerHTML = `<div style="color:red; text-align:center;">Student details not found!</div>`; return; }
 
                 let presentCount = 0, absentCount = 0, attendanceHTML = "", feeHTML = "";
@@ -16147,4 +16216,42 @@ window.sendDashboardInquiryMsg = function(id, type, isToday) {
     const msgBody = `Hello${greetingName},\n\nThis is a gentle reminder regarding your joining date ${datePhrase}${classText}. Let me know if you have any questions.\n\nRegards,\n${myName}\n(${instName})`;
 
     window.choosePhoneAndSend({ phone: inq.phone }, type, msgBody);
+};
+// 🟢 Detailed Report-এর Total / Present / Absent বক্সে ক্লিক করলে স্টুডেন্ট লিস্ট পপআপ দেখাবে
+window.showReportCategoryStudents = function(type) {
+    if (!window.currentReportStudentLists) return;
+
+    const list = window.currentReportStudentLists[type] || [];
+    const period = window.currentReportStudentLists.period || '';
+
+    let title = '';
+    if (type === 'total') title = `Total Students (${list.length}) - ${period}`;
+    else if (type === 'present') title = `Present Students (${list.length}) - ${period}`;
+    else if (type === 'absent') title = `Absent Students (${list.length}) - ${period}`;
+
+    document.getElementById('classStudentsTitle').textContent = title;
+    const tableBody = document.querySelector('#classStudentsTable tbody');
+    const tableHead = document.querySelector('#classStudentsTable thead tr');
+
+    tableHead.innerHTML = '<th>ID</th><th>Student</th><th>Contact</th>';
+    tableBody.innerHTML = '';
+
+    if (list.length === 0) {
+        tableBody.innerHTML = '<tr><td colspan="3" style="text-align:center; padding:20px;">No students found.</td></tr>';
+    } else {
+        list.forEach(s => {
+            // 🟢 স্টুডেন্টের নামে ক্লিক করলে যাতে প্রোফাইল পপআপ এই লিস্টের ওপরেই খোলে
+            const studentCellHtml = getStudentHtml(s).replace(
+                `showStudentDetails(${s.id})`,
+                `window.openStudentProfileFromReport(${s.id})`
+            );
+            tableBody.innerHTML += `<tr><td>${s.serial_no}</td><td>${studentCellHtml}</td><td>${getAllContactButtons(s)}</td></tr>`;
+        });
+    }
+
+    const modal = document.getElementById('classStudentsModal');
+    if (modal) {
+        modal.style.zIndex = '3500';
+        modal.style.display = 'flex';
+    }
 };
