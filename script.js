@@ -3131,7 +3131,7 @@ window.getAllContactButtons = function(student) {
         </div>
     `;
 };
-function showFeeBreakdown(type, specificMonth = null) {
+function showFeeBreakdown(type, specificMonth = null, activeOnly = false) {
     const selectedMonth = specificMonth || document.getElementById('feeMonth').value;
     if(!selectedMonth) return;
     const monthIsDue = isMonthDue(selectedMonth);
@@ -3144,6 +3144,7 @@ function showFeeBreakdown(type, specificMonth = null) {
         
         // 🟢 FIX: Main Dashboard এর সাথে Due লিস্টের লজিক একদম সেম করা হলো
         if (type === 'due') {
+            if (activeOnly && !window.isStudentCurrentlyActive(s)) return false;
             const presentDays = window.getPresentCountForMonth(s.id, selectedMonth);
             const hasAttended = presentDays > 0;
             const feeType = s.fee_type || 'monthly';
@@ -11336,9 +11337,11 @@ window.getCalculatedDueAmount = function(student, monthStr) {
 };
 
 // 🟢 ২. Yearly Breakdown আপডেট
-window.showYearlyBreakdown = function(type, year) {
+window.showYearlyBreakdown = function(type, year, activeOnly = false) {
     let reportData = [];
     students.forEach(student => {
+        if (type === 'due' && activeOnly && !window.isStudentCurrentlyActive(student)) return;
+
         let monthsDetails = [];
         let studentTotal = 0;
 
@@ -13054,8 +13057,9 @@ window.renderDashboard = function() {
         }
     }
     
-    // 🟢 Financials Logic (Fixed: Due shows instantly if Present before 10th)
+    // 🟢 Financials Logic (Deactivated স্টুডেন্টদের Due ড্যাশবোর্ডে দেখাবে না)
     students.forEach(student => { 
+        const isCurrentlyActive = window.isStudentCurrentlyActive(student);
         for (let i = 0; i < 12; i++) { 
             const monthStr = `${currentYear}-${(i + 1).toString().padStart(2, '0')}`; 
             if (window.wasStudentActiveDuringMonth(student, monthStr)) { 
@@ -13065,8 +13069,8 @@ window.renderDashboard = function() {
                         monthlyPaidCount++; 
                     }
                     yearlyCollected += fees[monthStr][student.id].amount; 
-                } else { 
-                    // 🟢 ম্যাজিক ফিক্স: মাস্টার ডিউ ক্যালকুলেটর কল করা হলো
+                } else if (isCurrentlyActive) { 
+                    // 🟢 শুধুমাত্র বর্তমানে Active স্টুডেন্টদেরই Due কাউন্ট হবে
                     const dueAmt = window.getCalculatedDueAmount(student, monthStr);
                     if (dueAmt > 0) {
                         if (monthStr === currentMonthStr) {
@@ -13082,17 +13086,17 @@ window.renderDashboard = function() {
 
     const yearlySum = document.getElementById('dashboardYearlySummary');
     if (yearlySum) {
-        yearlySum.innerHTML = `<div onclick="showYearlyBreakdown('collected', '${currentYear}')" style="cursor:pointer;"><h4>Yearly Collected</h4><p class="summary-collected">₹${yearlyCollected}</p></div><div onclick="showYearlyBreakdown('due', '${currentYear}')" style="cursor:pointer;"><h4>Yearly Due (Active)</h4><p class="summary-due">₹${yearlyDueAmount}</p></div>`; 
+        yearlySum.innerHTML = `<div onclick="showYearlyBreakdown('collected', '${currentYear}')" style="cursor:pointer;"><h4>Yearly Collected</h4><p class="summary-collected">₹${yearlyCollected}</p></div><div onclick="showYearlyBreakdown('due', '${currentYear}', true)" style="cursor:pointer;"><h4>Yearly Due (Active)</h4><p class="summary-due">₹${yearlyDueAmount}</p></div>`; 
     }
     
     const finOverview = document.getElementById('financeOverviewNumbers');
     if (finOverview) {
         finOverview.innerHTML = `
-            <div onclick="showFeeBreakdown('collected')">
+            <div onclick="showFeeBreakdown('collected', '${currentMonthStr}')">
                 <h4 style="line-height: 1.4; margin-bottom: 8px;">Collected <br><span style="font-size: 10px; text-transform: none; font-weight: 500; color: var(--secondary);">(${monthlyPaidCount} Students)</span></h4>
                 <p class="summary-collected">₹${monthlyCollected}</p>
             </div>
-            <div onclick="showFeeBreakdown('due')">
+            <div onclick="showFeeBreakdown('due', '${currentMonthStr}', true)">
                 <h4 style="line-height: 1.4; margin-bottom: 8px;">Due <br><span style="font-size: 10px; text-transform: none; font-weight: 500; color: var(--secondary);">(${monthlyDueCount} Students)</span></h4>
                 <p class="summary-due">₹${monthlyDueAmount}</p>
             </div>`;
