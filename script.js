@@ -15904,71 +15904,99 @@ window.addNewEditInstallment = function() {
     window.renderEditInstallmentsUI();
     window.calculateSaleDue(); // 🟢 যোগ করা হলো
 };
-// 🟢 NEW MASTER FUNCTION: Choose Phone Number before Sending WA/SMS/Call (Theme Adaptive)
+// 🟢 MASTER FUNCTION (FIXED: পেছনের Payment Saved বা অন্য Swal Popup আর বন্ধ হবে না)
 window.choosePhoneAndSend = async function(studentObj, type, msgBody = '') {
     let primaryPhone = studentObj.phone || studentObj.guestPhone || '';
     let alternatePhone = studentObj.altPhone || '';
     let selectedPhone = primaryPhone;
-    
-    // অপশন কার্ড সিলেক্ট করার হেল্পার ফাংশন
-    window.selectPhoneOption = function(el, val) {
-        document.getElementById('swal-selected-phone').value = val;
-        document.querySelectorAll('.theme-phone-card').forEach(card => {
-            card.style.borderColor = 'var(--border-color)';
-            card.style.background = 'var(--bg-input)';
-        });
-        el.style.borderColor = 'var(--primary)';
-        el.style.background = 'var(--bg-body)';
-        el.querySelector('input[type="radio"]').checked = true;
-    };
 
-    // যদি দুটো নম্বরই থাকে, তবে থিমের কালার অনুযায়ী পপআপ দেখাবে
+    // যদি দুটো নম্বরই থাকে, তবে Swal.fire-এর বদলে আলাদা কাস্টম পপআপ দেখাবে
     if (primaryPhone && alternatePhone && alternatePhone.trim() !== '') {
         const btnColor = type === 'wa' ? '#25D366' : (type === 'sms' ? '#0ea5e9' : '#059669');
-        
-        const { value: chosenPhone, isConfirmed } = await Swal.fire({
-            title: `<span style="color: var(--text-main); font-size: 22px; font-weight: 800;">Select Number</span>`,
-            html: `
-                <p style="font-size:13px; color:var(--text-muted); margin-top:0; margin-bottom:15px;">Which number do you want to use?</p>
-                <input type="hidden" id="swal-selected-phone" value="${primaryPhone}">
-                
-                <div style="display: flex; flex-direction: column; gap: 10px; text-align: left;">
-                    <!-- Primary Number -->
-                    <label class="theme-phone-card" onclick="window.selectPhoneOption(this, '${primaryPhone}')" style="display: flex; align-items: center; gap: 12px; padding: 12px 15px; border-radius: 12px; background: var(--bg-body); border: 2px solid var(--primary); cursor: pointer; transition: 0.2s;">
-                        <input type="radio" name="phoneChoice" value="${primaryPhone}" checked style="width: 18px; height: 18px; accent-color: var(--primary); cursor: pointer; margin: 0;">
-                        <div>
-                            <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Primary</div>
-                            <div style="font-size: 16px; font-weight: 800; color: var(--text-main); margin-top: 2px;">${primaryPhone}</div>
-                        </div>
-                    </label>
 
-                    <!-- Alternate Number -->
-                    <label class="theme-phone-card" onclick="window.selectPhoneOption(this, '${alternatePhone}')" style="display: flex; align-items: center; gap: 12px; padding: 12px 15px; border-radius: 12px; background: var(--bg-input); border: 2px solid var(--border-color); cursor: pointer; transition: 0.2s;">
-                        <input type="radio" name="phoneChoice" value="${alternatePhone}" style="width: 18px; height: 18px; accent-color: var(--primary); cursor: pointer; margin: 0;">
-                        <div>
-                            <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Alternate</div>
-                            <div style="font-size: 16px; font-weight: 800; color: var(--text-main); margin-top: 2px;">${alternatePhone}</div>
-                        </div>
-                    </label>
+        const chosenPhone = await new Promise((resolve) => {
+            const oldOverlay = document.getElementById('customPhonePickerOverlay');
+            if (oldOverlay) oldOverlay.remove();
+
+            const overlay = document.createElement('div');
+            overlay.id = 'customPhonePickerOverlay';
+            overlay.style.cssText = 'position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.65); z-index:9999999; display:flex; align-items:center; justify-content:center; padding:15px; box-sizing:border-box; backdrop-filter:blur(2px);';
+
+            overlay.innerHTML = `
+                <div style="background:var(--bg-card); color:var(--text-main); width:100%; max-width:340px; border-radius:18px; padding:22px 18px; box-shadow:0 15px 35px rgba(0,0,0,0.35); border:1px solid var(--border-color); text-align:center; font-family:'Poppins', sans-serif;">
+                    <div style="font-size:20px; font-weight:800; color:var(--text-main); margin-bottom:6px;">Select Number</div>
+                    <p style="font-size:13px; color:var(--text-muted); margin:0 0 15px 0;">Which number do you want to use?</p>
+                    
+                    <div style="display:flex; flex-direction:column; gap:10px; text-align:left; margin-bottom:18px;">
+                        <label class="custom-phone-card" data-phone="${primaryPhone}" style="display:flex; align-items:center; gap:12px; padding:12px 15px; border-radius:12px; background:var(--bg-body); border:2px solid var(--primary); cursor:pointer; transition:0.2s;">
+                            <input type="radio" name="customPhoneChoice" value="${primaryPhone}" checked style="width:18px; height:18px; accent-color:var(--primary); cursor:pointer; margin:0;">
+                            <div>
+                                <div style="font-size:11px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Primary</div>
+                                <div style="font-size:16px; font-weight:800; color:var(--text-main); margin-top:2px;">${primaryPhone}</div>
+                            </div>
+                        </label>
+
+                        <label class="custom-phone-card" data-phone="${alternatePhone}" style="display:flex; align-items:center; gap:12px; padding:12px 15px; border-radius:12px; background:var(--bg-input); border:2px solid var(--border-color); cursor:pointer; transition:0.2s;">
+                            <input type="radio" name="customPhoneChoice" value="${alternatePhone}" style="width:18px; height:18px; accent-color:var(--primary); cursor:pointer; margin:0;">
+                            <div>
+                                <div style="font-size:11px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Alternate</div>
+                                <div style="font-size:16px; font-weight:800; color:var(--text-main); margin-top:2px;">${alternatePhone}</div>
+                            </div>
+                        </label>
+                    </div>
+
+                    <div style="display:flex; gap:10px; justify-content:center;">
+                        <button id="customPhoneProceedBtn" style="flex:1; background:${btnColor}; color:#fff; border:none; padding:11px 14px; border-radius:10px; font-size:14px; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">
+                            <i class="fas fa-paper-plane"></i> Proceed
+                        </button>
+                        <button id="customPhoneCancelBtn" style="flex:1; background:#ef4444; color:#fff; border:none; padding:11px 14px; border-radius:10px; font-size:14px; font-weight:700; cursor:pointer;">
+                            Cancel
+                        </button>
+                    </div>
                 </div>
-            `,
-            background: 'var(--bg-card)',
-            color: 'var(--text-main)',
-            showCancelButton: true,
-            confirmButtonText: '<i class="fas fa-paper-plane"></i> Proceed',
-            confirmButtonColor: btnColor,
-            cancelButtonColor: '#ef4444',
-            preConfirm: () => {
-                return document.getElementById('swal-selected-phone').value;
-            }
+            `;
+
+            document.body.appendChild(overlay);
+
+            let currentChoice = primaryPhone;
+            const cards = overlay.querySelectorAll('.custom-phone-card');
+            cards.forEach(card => {
+                card.addEventListener('click', () => {
+                    currentChoice = card.getAttribute('data-phone');
+                    cards.forEach(c => {
+                        c.style.borderColor = 'var(--border-color)';
+                        c.style.background = 'var(--bg-input)';
+                    });
+                    card.style.borderColor = 'var(--primary)';
+                    card.style.background = 'var(--bg-body)';
+                    card.querySelector('input[type="radio"]').checked = true;
+                });
+            });
+
+            overlay.querySelector('#customPhoneProceedBtn').addEventListener('click', () => {
+                overlay.remove();
+                resolve(currentChoice);
+            });
+
+            overlay.querySelector('#customPhoneCancelBtn').addEventListener('click', () => {
+                overlay.remove();
+                resolve(null);
+            });
+
+            overlay.addEventListener('click', (e) => {
+                if (e.target === overlay) {
+                    overlay.remove();
+                    resolve(null);
+                }
+            });
         });
-        
-        if (!isConfirmed || !chosenPhone) return; // User cancelled
+
+        if (!chosenPhone) return; // User cancelled
         selectedPhone = chosenPhone;
     } else if (!primaryPhone && alternatePhone) {
         selectedPhone = alternatePhone;
     }
-    
+
     if (!selectedPhone) {
         Swal.fire('Error', 'No valid phone number found!', 'error');
         return;
