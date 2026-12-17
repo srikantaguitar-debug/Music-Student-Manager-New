@@ -1403,6 +1403,13 @@ document.body.innerHTML = `
             <h3 style="margin-top:5px; color:var(--text-main); font-size:18px; border-bottom:2px solid var(--border-color); padding-bottom:10px;">Profile Details</h3>
             <div class="scroller-box" style="font-size: 14px; color: var(--text-muted);">
                 <div style="display:flex; justify-content:space-between; padding: 10px 0; border-bottom: 1px dashed var(--border-color);">
+                    <span style="font-weight:600;">Name:</span> <span style="color:var(--text-main); font-weight:700; text-align:right; max-width:65%;">${s.name || 'N/A'}</span>
+                </div>
+                ${(s.gender && String(s.gender).trim() !== '') ? `
+                <div style="display:flex; justify-content:space-between; padding: 10px 0; border-bottom: 1px dashed var(--border-color);">
+                    <span style="font-weight:600;">Gender:</span> <span style="color:var(--text-main);">${s.gender}</span>
+                </div>` : ''}
+                <div style="display:flex; justify-content:space-between; padding: 10px 0; border-bottom: 1px dashed var(--border-color);">
                     <span style="font-weight:600;">Joining Date:</span> <span style="color:var(--text-main);">${s.joining_date ? new Date(s.joining_date).toLocaleDateString('en-IN') : 'N/A'}</span>
                 </div>
                 <div style="display:flex; justify-content:space-between; padding: 10px 0; border-bottom: 1px dashed var(--border-color);">
@@ -1412,17 +1419,17 @@ document.body.innerHTML = `
                     <span style="font-weight:600;">Class:</span> <span style="color:var(--text-main);">${s.class || 'N/A'}</span>
                 </div>
                 <div style="display:flex; justify-content:space-between; padding: 10px 0; border-bottom: 1px dashed var(--border-color);">
-    <span style="font-weight:600;">Fee Amount:</span> 
-    <span style="color:var(--success); font-weight:700;">
-        ₹${s.fee_amount || 500} 
-        <span style="font-size:11px; color:var(--text-muted); font-weight:500;">
-            ${s.fee_type === 'per_class' ? '/ Class' : '/ Month'}
-        </span>
-    </span>
-</div>
+                    <span style="font-weight:600;">Fee Amount:</span> 
+                    <span style="color:var(--success); font-weight:700;">
+                        ₹${s.fee_amount || 500} 
+                        <span style="font-size:11px; color:var(--text-muted); font-weight:500;">
+                            ${s.fee_type === 'per_class' ? '/ Class' : '/ Month'}
+                        </span>
+                    </span>
+                </div>
                 <div style="display:flex; justify-content:space-between; padding: 10px 0; border-bottom: 1px dashed var(--border-color);">
-    <span style="font-weight:600;">Phone:</span> <span style="color:var(--text-main); text-align: right;">${(s.phone && s.altPhone) ? s.phone + ', ' + s.altPhone : (s.phone || s.altPhone || 'N/A')}</span>
-</div>
+                    <span style="font-weight:600;">Phone:</span> <span style="color:var(--text-main); text-align: right;">${(s.phone && s.altPhone) ? s.phone + ', ' + s.altPhone : (s.phone || s.altPhone || 'N/A')}</span>
+                </div>
                 <div style="display:flex; justify-content:space-between; padding: 10px 0; border-bottom: 1px dashed var(--border-color);">
                     <span style="font-weight:600;">DOB:</span> <span style="color:var(--text-main);">${s.dob ? new Date(s.dob).toLocaleDateString('en-IN') : 'N/A'}</span>
                 </div>
@@ -2383,65 +2390,128 @@ async function generateWelcomeNote(studentId) {
     });
 
     document.getElementById('wnStudentName').textContent = student.name;
-    document.getElementById('wnStudentNameSig').textContent = student.name; 
+    document.getElementById('wnStudentNameSig').textContent = student.name;
     document.getElementById('wnClass').textContent = student.class || 'Music';
-    
+
+    // 🟢 Gender অ্যাড করা থাকলেই শো করবে (একই ফন্ট সাইজ ও স্টাইলে)
+    const wnGenderRow = document.getElementById('wnGenderRow');
+    const wnGenderEl = document.getElementById('wnGender');
+    if (wnGenderRow && wnGenderEl) {
+        if (student.gender && student.gender.trim() !== '') {
+            wnGenderEl.textContent = student.gender;
+            wnGenderRow.style.display = 'flex';
+        } else {
+            wnGenderEl.textContent = '';
+            wnGenderRow.style.display = 'none';
+        }
+    }
+
     let timeStr = (student.class_day || '') + ' ' + (student.class_time ? formatTime12H(student.class_time) : '');
-    document.getElementById('wnTime').textContent = timeStr;
+    document.getElementById('wnTime').textContent = timeStr.trim();
     document.getElementById('wnFee').textContent = '₹' + (student.fee_amount || DEFAULT_FEE) + '/-';
     document.getElementById('wnAddress').textContent = student.address || '';
     document.getElementById('wnPhone').textContent = student.phone || '';
     document.getElementById('wnFooterDate').textContent = new Date().toLocaleDateString('en-GB');
 
     const photoImg = document.getElementById('wnStudentPhoto');
-    if (student.photo) { photoImg.src = student.photo; photoImg.style.display = 'block'; } 
-    else { photoImg.style.display = 'none'; }
+    if (student.photo) {
+        photoImg.src = student.photo;
+        photoImg.style.display = 'block';
+    } else {
+        photoImg.style.display = 'none';
+    }
 
     const studSigImg = document.getElementById('wnStudentSig');
-    if (student.student_signature) { 
-        studSigImg.src = student.student_signature; 
-        studSigImg.style.display = 'block'; 
-    } else { 
-        studSigImg.style.display = 'none'; 
+    if (student.student_signature) {
+        studSigImg.src = student.student_signature;
+        studSigImg.style.display = 'block';
+    } else {
+        studSigImg.style.display = 'none';
     }
 
+    const headerLogo = document.getElementById('wnHeaderLogo');
+    const wmBox = document.getElementById('wnWatermarkBox');
+    const wmImg = document.getElementById('wnWatermarkImg');
     if (instituteLogo) {
-        document.getElementById('wnHeaderLogo').src = instituteLogo;
-        document.getElementById('wnWatermarkImg').src = instituteLogo;
-    }
-    if (authorizedSignature) {
-        document.getElementById('wnSigImg').src = authorizedSignature;
+        headerLogo.src = instituteLogo;
+        headerLogo.style.display = 'block';
+        wmImg.src = instituteLogo;
+        wmBox.style.display = 'flex';
+    } else {
+        headerLogo.style.display = 'none';
+        wmBox.style.display = 'none';
     }
 
-setTimeout(async () => {
+    const sigImg = document.getElementById('wnSigImg');
+    if (authorizedSignature) {
+        sigImg.src = authorizedSignature;
+        sigImg.style.display = 'block';
+    } else {
+        sigImg.style.display = 'none';
+    }
+
+    setTimeout(async () => {
         const element = document.getElementById('welcomeNoteTemplate');
-        
-        // 🟢 FIX: PDF স্ক্যান করার ঠিক আগে পেজটিকে দৃশ্যমান করা হলো
-        element.style.display = 'block';  // <--- এটি যোগ করুন
-        element.style.opacity = '1';
-        
+        element.style.display = 'block';
+
         try {
-            const canvas = await html2canvas(element, { 
-                scale: 1.5, 
-                useCORS: true, 
+            if (document.fonts && document.fonts.ready) {
+                await document.fonts.ready;
+            }
+        } catch (e) {}
+
+        try {
+            const captureWidth = 600;
+            const captureHeight = Math.max(element.scrollHeight, element.offsetHeight);
+
+            const canvas = await html2canvas(element, {
+                scale: 2,
+                useCORS: true,
                 logging: false,
                 backgroundColor: '#ffffff',
-                windowWidth: 800 // মোবাইল থেকে সাদা পেজ আসা বন্ধ করতে সাহায্য করবে
+                width: captureWidth,
+                height: captureHeight,
+                windowWidth: 650,
+                windowHeight: captureHeight + 40,
+                x: 0,
+                y: 0,
+                scrollX: 0,
+                scrollY: 0,
+                onclone: (clonedDoc) => {
+                    const clonedEl = clonedDoc.getElementById('welcomeNoteTemplate');
+                    if (clonedEl) {
+                        clonedDoc.body.style.margin = '0';
+                        clonedDoc.body.style.padding = '0';
+                        clonedDoc.body.innerHTML = '';
+                        clonedEl.style.position = 'relative';
+                        clonedEl.style.left = '0';
+                        clonedEl.style.top = '0';
+                        clonedEl.style.margin = '0';
+                        clonedEl.style.display = 'block';
+                        clonedEl.style.opacity = '1';
+                        clonedEl.style.width = captureWidth + 'px';
+                        clonedEl.style.height = 'auto';
+                        clonedDoc.body.appendChild(clonedEl);
+                    }
+                }
             });
-            
-            // 🟢 FIX: PDF তৈরি হয়ে গেলে পেজটিকে আবার লুকিয়ে ফেলা হলো
-            element.style.opacity = '0';
-            element.style.display = 'none'; // <--- এটি যোগ করুন';
-            
-            const imgData = canvas.toDataURL('image/jpeg', 0.8);
-            
+
+            element.style.display = 'none';
+
+            const imgData = canvas.toDataURL('image/jpeg', 0.9);
             const { jsPDF } = window.jspdf;
-            const pdf = new jsPDF('p', 'mm', 'a4');
-            const pdfWidth = pdf.internal.pageSize.getWidth();
-            const pdfHeight = pdf.internal.pageSize.getHeight();
-            
+
+            // 🟢 মোবাইল স্ক্রিন রেশিও অনুযায়ী ডায়নামিক PDF (পুরোটা দেখাবে, কিছু কাটবে না)
+            const pdfWidth = 150;
+            const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+            const pdf = new jsPDF({
+                orientation: 'p',
+                unit: 'mm',
+                format: [pdfWidth, pdfHeight]
+            });
+
             pdf.addImage(imgData, 'JPEG', 0, 0, pdfWidth, pdfHeight);
-            
+
             const fileName = `Welcome_${student.name.replace(/\s+/g, '_')}.pdf`;
             window.tempPdfObj = pdf;
             const pdfBlob = pdf.output('blob');
@@ -2456,7 +2526,7 @@ setTimeout(async () => {
                         <button class="btn-whatsapp" onclick="shareWelcomePdf('${fileName}')" style="padding:10px; width:100%;">
                             <i class="fab fa-whatsapp"></i> Share PDF
                         </button>
-                        
+
                         <div style="display:flex; gap:5px;">
                             <button class="btn-whatsapp" style="background: #128C7E; flex:1;" onclick="sendWelcomeMsg('wa', ${studentId})">
                                 <i class="fab fa-whatsapp"></i> Msg (WA)
@@ -2479,10 +2549,11 @@ setTimeout(async () => {
             });
 
         } catch (err) {
+            element.style.display = 'none';
             console.error(err);
             Swal.fire('Error', 'Failed to generate PDF.', 'error');
         }
-    }, 200);
+    }, 250);
 }
 
 async function addStudent() { 
@@ -2498,6 +2569,7 @@ async function addStudent() {
     const altPhone = document.getElementById('altPhone') ? document.getElementById('altPhone').value : ''; // 🟢 NEW 
     const address = document.getElementById('address').value; 
     const dob = document.getElementById('studentDOB').value; 
+    const gender = document.getElementById('studentGender') ? document.getElementById('studentGender').value : '';
 
     if (name.trim() === '') { 
         Swal.fire('Error', 'Name is required.', 'error'); 
@@ -2530,13 +2602,16 @@ async function addStudent() {
         <div style="text-align: center;">${photoDisplay}</div>
         <div style="text-align: left; font-size: 14px; line-height: 1.6; background: var(--bg-input); padding: 15px; border-radius: 8px;">
             <div><strong>Name:</strong> ${name}</div>
+            ${gender ? `<div><strong>Gender:</strong> ${gender}</div>` : ''}
             <div><strong>Class:</strong> ${className || '-'}</div>
             <div><strong>Time:</strong> ${day || ''} ${timeDisplay || ''}</div>
             <div><strong>Fee:</strong> ₹${fee} <span style="color:var(--primary); font-size:12px; font-weight:bold;">(${feeTypeDisplay})</span></div>
             <div><strong>Phone:</strong> ${phone || '-'}</div>
             <div><strong>Guardian:</strong> ${guardian || '-'}</div>
             <div><strong>Address:</strong> ${address || '-'}</div>
-            <div><strong>Email:</strong> ${email || '-'}</div> <div><strong>DOB:</strong> ${dobDisplay}</div> <div><strong>Signature:</strong> ${sigDisplay}</div>
+            <div><strong>Email:</strong> ${email || '-'}</div>
+            <div><strong>DOB:</strong> ${dobDisplay}</div>
+            <div><strong>Signature:</strong> ${sigDisplay}</div>
         </div>
         <div style="margin-top: 10px; font-size: 12px; color: var(--danger);">
             * Please check carefully before saving.
@@ -2572,6 +2647,7 @@ async function addStudent() {
             altPhone: altPhone, // 🟢 NEW
             address, 
             dob: dob, 
+            gender: gender,
             photo: currentPhotoBase64, 
             student_signature: currentStudentSignature, 
             joining_date: new Date().toISOString().split('T')[0], 
@@ -2588,7 +2664,8 @@ async function addStudent() {
         document.getElementById('phone').value = ''; 
         if (document.getElementById('altPhone')) document.getElementById('altPhone').value = ''; // 🟢 NEW 
         document.getElementById('address').value = ''; 
-        document.getElementById('studentDOB').value = ''; 
+        document.getElementById('studentDOB').value = '';
+        if (document.getElementById('studentGender')) document.getElementById('studentGender').value = '';
         document.getElementById('studentDay').value = ''; 
         document.getElementById('studentTime').value = ''; 
         document.getElementById('photoPreview').style.display = 'none'; 
@@ -3093,7 +3170,7 @@ function getStudentHtml(student) {
     const dayText = student.class_day ? `<span class="student-time-sub">${student.class_day} ${formattedTime}</span>` : ''; 
     const hiddenAddress = `<span style="display:none;">${student.address || ''}</span>`;
     return `
-    <div class="student-cell">
+    <div class="student-cell" data-gender="${(student.gender || '').trim().toLowerCase()}">
         <img src="${photoSrc}" class="student-thumb" loading="lazy">
         <div class="student-info">
             <span class="student-name-link" onclick="showStudentDetails(${student.id})">${student.name}</span>
@@ -4099,7 +4176,42 @@ function addPageFooter(doc, dateStr) {
     }
 }
 
+// ==========================================
+// 🟢 STUDENT PROFILE PDF CHOOSER (A4 + MOBILE)
+// ==========================================
 function exportStudentDetailsAsPDF(studentId) {
+    const student = students.find(s => s.id === studentId);
+    if (!student) return;
+
+    Swal.fire({
+        title: '<div style="font-size:19px; font-weight:800; color:var(--text-main);"><i class="fas fa-file-pdf" style="color:var(--danger);"></i> Select PDF Format</div>',
+        html: `
+            <p style="font-size:13px; color:var(--text-muted); margin: 0 0 16px 0;">
+                <b>${student.name}</b>-এর প্রোফাইল PDF কোন সাইজে বানাবেন?
+            </p>
+            <div style="display:flex; flex-direction:column; gap:10px;">
+                <button onclick="Swal.close(); setTimeout(() => window.generateStudentProfileA4PDF(${studentId}), 150);" style="width:100%; padding:13px; border:none; border-radius:10px; background:var(--primary); color:#fff; font-size:14px; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; box-shadow:0 3px 8px rgba(0,0,0,0.12);">
+                    <i class="fas fa-print"></i> A4 PDF (আগের মতো)
+                </button>
+                <button onclick="Swal.close(); setTimeout(() => window.generateStudentProfileMobilePDF(${studentId}), 150);" style="width:100%; padding:13px; border:none; border-radius:10px; background:#10b981; color:#fff; font-size:14px; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; box-shadow:0 3px 8px rgba(16,185,129,0.25);">
+                    <i class="fas fa-mobile-alt"></i> Mobile PDF (মোবাইল ভিউ)
+                </button>
+            </div>
+        `,
+        showConfirmButton: false,
+        showCloseButton: true,
+        background: 'var(--bg-card)',
+        didOpen: () => {
+            const c = Swal.getContainer();
+            if (c) c.style.zIndex = '9999999';
+        }
+    });
+}
+
+// ==========================================
+// 🟢 SYSTEM 1: ORIGINAL A4 PDF (আগের মতোই)
+// ==========================================
+window.generateStudentProfileA4PDF = function(studentId) {
     const student = students.find(s => s.id === studentId);
     if (!student) return;
 
@@ -4113,19 +4225,19 @@ function exportStudentDetailsAsPDF(studentId) {
     const lineHeight = 7;
 
     if (instituteLogo) {
-        const logoSize = 20; 
+        const logoSize = 20;
         doc.addImage(instituteLogo, 'JPEG', leftMargin, 15, logoSize, logoSize);
     }
 
     doc.setFontSize(20);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(0);
-    
-    const titleLines = doc.splitTextToSize(INSTITUTE_NAME, 130); 
-    const titleY = 20; 
-    
+
+    const titleLines = doc.splitTextToSize(INSTITUTE_NAME, 130);
+    const titleY = 20;
+
     doc.text(titleLines, pageWidth / 2, titleY, { align: 'center' });
-    y += (titleLines.length * 8) + 8; 
+    y += (titleLines.length * 8) + 8;
 
     doc.setFontSize(14);
     doc.setTextColor(80);
@@ -4142,15 +4254,15 @@ function exportStudentDetailsAsPDF(studentId) {
         const photoX = pageWidth - leftMargin - photoSize;
         const photoY = y;
         doc.addImage(student.photo, 'JPEG', photoX, photoY, photoSize, photoSize);
-        doc.setDrawColor(0, 0, 0); 
-        doc.setLineWidth(1.0);     
-        doc.rect(photoX, photoY, photoSize, photoSize); 
+        doc.setDrawColor(0, 0, 0);
+        doc.setLineWidth(1.0);
+        doc.rect(photoX, photoY, photoSize, photoSize);
     } else {
         doc.setDrawColor(200);
         doc.setFillColor(240);
         doc.rect(pageWidth - leftMargin - 35, y, 35, 35, 'FD');
         doc.setFontSize(8);
-        doc.text("No Photo", pageWidth - leftMargin - 17.5, y + 17.5, {align:'center'});
+        doc.text("No Photo", pageWidth - leftMargin - 17.5, y + 17.5, { align: 'center' });
     }
 
     doc.setFontSize(11);
@@ -4164,67 +4276,65 @@ function exportStudentDetailsAsPDF(studentId) {
     };
 
     addInfo("Name:", student.name);
+    addInfo("Gender:", student.gender || 'Not Set');
     addInfo("ID No:", student.serial_no.toString());
     addInfo("Class:", student.class);
     const feeTypePdf = student.fee_type === 'per_class' ? '/ Class' : '/ Month';
-addInfo("Fees:", `Rs. ${student.fee_amount || DEFAULT_FEE} ${feeTypePdf}`);
+    addInfo("Fees:", `Rs. ${student.fee_amount || DEFAULT_FEE} ${feeTypePdf}`);
     addInfo("Joined:", new Date(student.joining_date).toLocaleDateString('en-IN'));
-    
-    // 🟢 PDF Inactive Details Logic Start
+
     if (student.status && student.status.history && student.status.history.length > 0) {
         const sortedHistory = [...student.status.history].sort((a, b) => new Date(b.date) - new Date(a.date));
-        
-        // ১. যদি বর্তমানে Inactive থাকে
+
         if (sortedHistory[0].status === 'Inactive') {
             const inactiveDate = new Date(sortedHistory[0].date);
             const today = new Date();
-            
+
             let yr = today.getFullYear() - inactiveDate.getFullYear();
             let mn = today.getMonth() - inactiveDate.getMonth();
             let d = today.getDate() - inactiveDate.getDate();
             if (d < 0) { mn--; const lm = new Date(today.getFullYear(), today.getMonth(), 0); d += lm.getDate(); }
             if (mn < 0) { yr--; mn += 12; }
-            
+
             let dur = [];
             if (yr > 0) dur.push(yr + ' Yrs');
             if (mn > 0) dur.push(mn + ' Mths');
             if (d > 0) dur.push(d + ' Days');
             if (dur.length === 0) dur.push('Today');
-            
-            doc.setTextColor(220, 38, 38); 
+
+            doc.setTextColor(220, 38, 38);
             doc.setFont("helvetica", "bold");
             doc.text("Status:", leftMargin, y);
             doc.setFont("helvetica", "normal");
-            doc.text(`Inactive From ${inactiveDate.toLocaleDateString('en-IN', {day:'numeric', month:'short', year:'2-digit'})} (Duration: ${dur.join(', ')})`, leftMargin + 35, y);
-            doc.setTextColor(0); 
+            doc.text(`Inactive From ${inactiveDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: '2-digit' })} (Duration: ${dur.join(', ')})`, leftMargin + 35, y);
+            doc.setTextColor(0);
             y += lineHeight;
-        } 
-        // ২. যদি অতীতে Inactive ছিল কিন্তু এখন Active
+        }
         else if (sortedHistory[0].status === 'Active' && sortedHistory.length > 1 && sortedHistory[1].status === 'Inactive') {
             const reactivatedDate = new Date(sortedHistory[0].date);
             const inactiveDate = new Date(sortedHistory[1].date);
-            
+
             let yr = reactivatedDate.getFullYear() - inactiveDate.getFullYear();
             let mn = reactivatedDate.getMonth() - inactiveDate.getMonth();
             let d = reactivatedDate.getDate() - inactiveDate.getDate();
             if (d < 0) { mn--; const lm = new Date(reactivatedDate.getFullYear(), reactivatedDate.getMonth(), 0); d += lm.getDate(); }
             if (mn < 0) { yr--; mn += 12; }
-            
+
             let dur = [];
             if (yr > 0) dur.push(yr + ' Yrs');
             if (mn > 0) dur.push(mn + ' Mths');
             if (d > 0) dur.push(d + ' Days');
             if (dur.length === 0) dur.push('0 Days');
-            
-            const startStr = inactiveDate.toLocaleDateString('en-IN', {day:'numeric', month:'short', year:'2-digit'});
-            const endStr = reactivatedDate.toLocaleDateString('en-IN', {day:'numeric', month:'short', year:'2-digit'});
 
-            doc.setTextColor(180, 83, 9); 
+            const startStr = inactiveDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: '2-digit' });
+            const endStr = reactivatedDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: '2-digit' });
+
+            doc.setTextColor(180, 83, 9);
             doc.setFont("helvetica", "bold");
             doc.text("Past Inactive:", leftMargin, y);
             doc.setFont("helvetica", "normal");
             doc.text(`${startStr} to ${endStr} (${dur.join(', ')})`, leftMargin + 35, y);
-            doc.setTextColor(0); 
+            doc.setTextColor(0);
             y += lineHeight;
         }
     }
@@ -4234,11 +4344,11 @@ addInfo("Fees:", `Rs. ${student.fee_amount || DEFAULT_FEE} ${feeTypePdf}`);
     doc.setFont("helvetica", "bold");
     doc.text("Contact Info", leftMargin, y);
     y += 8;
-    
+
     doc.setFontSize(11);
     addInfo("Phone:", student.phone);
     addInfo("Guardian:", student.guardian);
-    
+
     doc.setFont("helvetica", "bold");
     doc.text("Address:", leftMargin, y);
     doc.setFont("helvetica", "normal");
@@ -4256,7 +4366,7 @@ addInfo("Fees:", `Rs. ${student.fee_amount || DEFAULT_FEE} ${feeTypePdf}`);
     y += 8;
 
     doc.setFillColor(230);
-    doc.rect(leftMargin, y, pageWidth - (leftMargin*2), 8, 'F');
+    doc.rect(leftMargin, y, pageWidth - (leftMargin * 2), 8, 'F');
     doc.setFontSize(10);
     doc.text("Month", leftMargin + 5, y + 5);
     doc.text("Amount", leftMargin + 50, y + 5);
@@ -4265,28 +4375,27 @@ addInfo("Fees:", `Rs. ${student.fee_amount || DEFAULT_FEE} ${feeTypePdf}`);
 
     doc.setFont("helvetica", "normal");
     let hasFees = false;
-    Object.keys(fees).sort().reverse().slice(0, 12).forEach(month => { 
+    Object.keys(fees).sort().reverse().slice(0, 12).forEach(month => {
         if (wasStudentActiveDuringMonth(student, month)) {
             const rec = fees[month]?.[student.id];
             if (rec?.status === 'paid' || isMonthDue(month)) {
                 hasFees = true;
                 const monthName = new Date(month + '-01').toLocaleString('default', { month: 'short', year: 'numeric' });
                 doc.text(monthName, leftMargin + 5, y);
-                
+
                 if (rec?.status === 'paid') {
                     doc.text(`Rs. ${rec.amount}`, leftMargin + 50, y);
-                    doc.setTextColor(0, 100, 0); 
-                    
+                    doc.setTextColor(0, 100, 0);
+
                     let payMode = rec.mode || 'Cash';
                     let txnText = rec.transactionId ? ` (Txn: ${rec.transactionId})` : '';
-                    
-                    doc.setFontSize(8.5); 
+
+                    doc.setFontSize(8.5);
                     doc.text(`Paid on ${new Date(rec.date).toLocaleDateString('en-IN')} [${payMode}]${txnText}`, leftMargin + 100, y);
-                    doc.setFontSize(10); 
-                    
+                    doc.setFontSize(10);
                 } else {
-                    doc.text(`Rs. ${student.fee_amount}`, leftMargin + 50, y);
-                    doc.setTextColor(200, 0, 0); 
+                    doc.text(`Rs. ${student.fee_amount || DEFAULT_FEE}`, leftMargin + 50, y);
+                    doc.setTextColor(200, 0, 0);
                     doc.text("Due", leftMargin + 100, y);
                 }
                 doc.setTextColor(0);
@@ -4305,7 +4414,6 @@ addInfo("Fees:", `Rs. ${student.fee_amount || DEFAULT_FEE} ${feeTypePdf}`);
     doc.text("Attendance & Class Notes", leftMargin, y);
     y += 6;
 
-    // 🟢 Total Present, Total Absent ও Total Activity কাউন্ট করা হচ্ছে
     const sortedDates = Object.keys(attendance).sort().reverse();
     let totalPresent = 0;
     let totalAbsent = 0;
@@ -4333,7 +4441,6 @@ addInfo("Fees:", `Rs. ${student.fee_amount || DEFAULT_FEE} ${feeTypePdf}`);
         }
     });
 
-    // 🟢 ৩টি Summary Box (Total Present, Total Absent, Total Activity)
     const attBoxW = 56;
     const attBoxH = 15;
     const attGap = 6;
@@ -4362,7 +4469,7 @@ addInfo("Fees:", `Rs. ${student.fee_amount || DEFAULT_FEE} ${feeTypePdf}`);
     y += attBoxH + 6;
 
     doc.setFillColor(230);
-    doc.rect(leftMargin, y, pageWidth - (leftMargin*2), 8, 'F');
+    doc.rect(leftMargin, y, pageWidth - (leftMargin * 2), 8, 'F');
     doc.setFontSize(10);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(0);
@@ -4381,26 +4488,26 @@ addInfo("Fees:", `Rs. ${student.fee_amount || DEFAULT_FEE} ${feeTypePdf}`);
             const d = new Date(date);
             const dateStr = d.toLocaleDateString('en-IN');
             const dayName = d.toLocaleDateString('en-IN', { weekday: 'short' });
-            
+
             const status = (typeof entry === 'object') ? entry.status : entry;
             const note = (typeof entry === 'object' && entry.note) ? entry.note : '';
             let timeStr = (typeof entry === 'object' && entry.time) ? formatTime12H(entry.time) : '';
-            
+
             doc.setTextColor(0);
             const fullDateText = `${dateStr} ${dayName} ${timeStr}`;
             doc.text(fullDateText, leftMargin + 5, y);
 
-            if(status === 'present') {
-                doc.setTextColor(0, 128, 0); 
+            if (status === 'present') {
+                doc.setTextColor(0, 128, 0);
                 doc.text("Present", leftMargin + 50, y);
-            } else if(status === 'absent') {
-                doc.setTextColor(200, 0, 0); 
+            } else if (status === 'absent') {
+                doc.setTextColor(200, 0, 0);
                 doc.text("Absent", leftMargin + 50, y);
             }
 
-            doc.setTextColor(80); 
+            doc.setTextColor(80);
             const noteText = note ? note : '-';
-            const noteLines = doc.splitTextToSize(noteText, 95); 
+            const noteLines = doc.splitTextToSize(noteText, 95);
             doc.text(noteLines, leftMargin + 80, y);
 
             const rowHeight = Math.max(7, noteLines.length * 5);
@@ -4419,10 +4526,9 @@ addInfo("Fees:", `Rs. ${student.fee_amount || DEFAULT_FEE} ${feeTypePdf}`);
         doc.text("No attendance records found.", leftMargin + 5, y);
         y += 10;
     } else {
-        y += 10; 
+        y += 10;
     }
 
-    // --- 🟢 NEW: Practice Statistics (Grid & Class-wise) Section Start ---
     if (student.practice_log && student.practice_log.length > 0) {
         if (y > 230) { addPageFooter(doc, currentDate); doc.addPage(); y = 20; }
 
@@ -4434,8 +4540,7 @@ addInfo("Fees:", `Rs. ${student.fee_amount || DEFAULT_FEE} ${feeTypePdf}`);
 
         let classesToReport = ['All'];
         let classList = student.class ? student.class.split(/[\/,]+/).map(c => c.trim()).filter(c => c.length > 0) : [];
-        
-        // একের বেশি সাবজেক্ট থাকলে 'All' এর পর বাকিগুলো লিস্টে ঢুকবে
+
         if (classList.length > 1) {
             classesToReport = ['All', ...classList];
         }
@@ -4448,7 +4553,7 @@ addInfo("Fees:", `Rs. ${student.fee_amount || DEFAULT_FEE} ${feeTypePdf}`);
 
             doc.setFontSize(11);
             doc.setFont("helvetica", "bold");
-            doc.setTextColor(0, 102, 204); 
+            doc.setTextColor(0, 102, 204);
             doc.text(title, leftMargin, y);
             y += 6;
 
@@ -4486,7 +4591,7 @@ addInfo("Fees:", `Rs. ${student.fee_amount || DEFAULT_FEE} ${feeTypePdf}`);
                 doc.text(box.val, bx + (boxW / 2), by + 12, { align: 'center' });
             });
 
-            y += (2 * boxH) + gap + 8; 
+            y += (2 * boxH) + gap + 8;
         });
 
         doc.setDrawColor(200);
@@ -4494,7 +4599,6 @@ addInfo("Fees:", `Rs. ${student.fee_amount || DEFAULT_FEE} ${feeTypePdf}`);
         doc.line(leftMargin, y, pageWidth - leftMargin, y);
         y += 8;
 
-        // --- Practice Log Table (Recent) ---
         if (y > 250) { addPageFooter(doc, currentDate); doc.addPage(); y = 20; }
 
         doc.setFontSize(12);
@@ -4506,7 +4610,7 @@ addInfo("Fees:", `Rs. ${student.fee_amount || DEFAULT_FEE} ${feeTypePdf}`);
         doc.setFillColor(230);
         doc.rect(leftMargin, y, pageWidth - (leftMargin * 2), 8, 'F');
         doc.setFontSize(10);
-        
+
         doc.text("Date & Time", leftMargin + 5, y + 5);
         doc.text("Subject", leftMargin + 45, y + 5);
         doc.text("Topic", leftMargin + 85, y + 5);
@@ -4514,8 +4618,7 @@ addInfo("Fees:", `Rs. ${student.fee_amount || DEFAULT_FEE} ${feeTypePdf}`);
         y += 12;
 
         doc.setFont("helvetica", "normal");
-        
-        // লেটেস্ট ২০টি লগ দেখানো
+
         const recentLogs = [...student.practice_log].sort((a, b) => b.id - a.id).slice(0, 20);
 
         recentLogs.forEach(log => {
@@ -4524,7 +4627,7 @@ addInfo("Fees:", `Rs. ${student.fee_amount || DEFAULT_FEE} ${feeTypePdf}`);
             doc.text(dateTimeText, leftMargin + 5, y);
 
             let displayInst = log.instrument || (student.class ? student.class.split(',')[0].trim() : 'Music');
-            doc.setTextColor(0, 102, 204); 
+            doc.setTextColor(0, 102, 204);
             const instLines = doc.splitTextToSize(displayInst, 35);
             doc.text(instLines, leftMargin + 45, y);
 
@@ -4533,7 +4636,7 @@ addInfo("Fees:", `Rs. ${student.fee_amount || DEFAULT_FEE} ${feeTypePdf}`);
             const topicLines = doc.splitTextToSize(topicText, 60);
             doc.text(topicLines, leftMargin + 85, y);
 
-            doc.setTextColor(0, 128, 0); 
+            doc.setTextColor(0, 128, 0);
             doc.setFont("helvetica", "bold");
             doc.text(`${log.minutes} mins`, leftMargin + 150, y);
             doc.setFont("helvetica", "normal");
@@ -4547,7 +4650,477 @@ addInfo("Fees:", `Rs. ${student.fee_amount || DEFAULT_FEE} ${feeTypePdf}`);
 
     addPageFooter(doc, currentDate);
     doc.save(`${student.name}_Profile.pdf`);
-}
+};
+
+// ==========================================
+// 🟢 SYSTEM 2: MOBILE SCREEN PDF (CONTINUOUS + WATERMARK)
+// ==========================================
+window.generateStudentProfileMobilePDF = async function(studentId) {
+    const student = students.find(s => s.id === studentId);
+    if (!student) return;
+
+    Swal.fire({
+        title: 'Generating Mobile PDF...',
+        text: 'Please wait...',
+        allowOutsideClick: false,
+        didOpen: () => {
+            const c = Swal.getContainer();
+            if (c) c.style.zIndex = '9999999';
+            Swal.showLoading();
+        }
+    });
+
+    const esc = (str) => String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+    const currentDate = new Date().toLocaleDateString('en-IN');
+    const feeTypeLabel = student.fee_type === 'per_class' ? '/ Class' : '/ Month';
+    const joinDateStr = student.joining_date ? new Date(student.joining_date).toLocaleDateString('en-IN') : 'N/A';
+    const phoneDisplay = (student.phone && student.altPhone)
+        ? `${student.phone}, ${student.altPhone}`
+        : (student.phone || student.altPhone || 'N/A');
+
+    // 🟢 Status / Inactive details
+    let statusRowHtml = '';
+    if (student.status && student.status.history && student.status.history.length > 0) {
+        const sortedHistory = [...student.status.history].sort((a, b) => new Date(b.date) - new Date(a.date));
+        if (sortedHistory[0].status === 'Inactive') {
+            const inactiveDate = new Date(sortedHistory[0].date);
+            const today = new Date();
+            let yr = today.getFullYear() - inactiveDate.getFullYear();
+            let mn = today.getMonth() - inactiveDate.getMonth();
+            let d = today.getDate() - inactiveDate.getDate();
+            if (d < 0) { mn--; const lm = new Date(today.getFullYear(), today.getMonth(), 0); d += lm.getDate(); }
+            if (mn < 0) { yr--; mn += 12; }
+            let dur = [];
+            if (yr > 0) dur.push(yr + ' Yrs');
+            if (mn > 0) dur.push(mn + ' Mths');
+            if (d > 0) dur.push(d + ' Days');
+            if (dur.length === 0) dur.push('Today');
+            statusRowHtml = `
+                <div style="display:flex; padding:4px 0; font-size:13.5px; color:#dc2626; font-weight:700;">
+                    <span style="width:105px; flex-shrink:0;">Status:</span>
+                    <span style="flex:1;">Inactive From ${inactiveDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: '2-digit' })} (${dur.join(', ')})</span>
+                </div>`;
+        } else if (sortedHistory[0].status === 'Active' && sortedHistory.length > 1 && sortedHistory[1].status === 'Inactive') {
+            const reactivatedDate = new Date(sortedHistory[0].date);
+            const inactiveDate = new Date(sortedHistory[1].date);
+            let yr = reactivatedDate.getFullYear() - inactiveDate.getFullYear();
+            let mn = reactivatedDate.getMonth() - inactiveDate.getMonth();
+            let d = reactivatedDate.getDate() - inactiveDate.getDate();
+            if (d < 0) { mn--; const lm = new Date(reactivatedDate.getFullYear(), reactivatedDate.getMonth(), 0); d += lm.getDate(); }
+            if (mn < 0) { yr--; mn += 12; }
+            let dur = [];
+            if (yr > 0) dur.push(yr + ' Yrs');
+            if (mn > 0) dur.push(mn + ' Mths');
+            if (d > 0) dur.push(d + ' Days');
+            if (dur.length === 0) dur.push('0 Days');
+            const startStr = inactiveDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: '2-digit' });
+            const endStr = reactivatedDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: '2-digit' });
+            statusRowHtml = `
+                <div style="display:flex; padding:4px 0; font-size:13.5px; color:#b45309; font-weight:700;">
+                    <span style="width:105px; flex-shrink:0;">Past Inactive:</span>
+                    <span style="flex:1;">${startStr} to ${endStr} (${dur.join(', ')})</span>
+                </div>`;
+        }
+    }
+
+    // 🟢 Fee History (Recent 12)
+    let feeRowsHtml = '';
+    Object.keys(fees).sort().reverse().slice(0, 12).forEach(month => {
+        if (wasStudentActiveDuringMonth(student, month)) {
+            const rec = fees[month]?.[student.id];
+            if (rec?.status === 'paid' || isMonthDue(month)) {
+                const monthName = new Date(month + '-01').toLocaleString('default', { month: 'short', year: 'numeric' });
+                if (rec?.status === 'paid') {
+                    const payMode = rec.mode || 'Cash';
+                    const txnText = rec.transactionId ? `<div style="font-size:11px; color:#4f46e5;">Txn: ${esc(rec.transactionId)}</div>` : '';
+                    feeRowsHtml += `
+                        <tr style="border-bottom:1px solid #e2e8f0;">
+                            <td style="padding:7px 8px; font-weight:700; color:#1e293b;">${esc(monthName)}</td>
+                            <td style="padding:7px 8px; font-weight:700; color:#000;">₹${esc(rec.amount)}</td>
+                            <td style="padding:7px 8px; color:#15803d; font-weight:600; font-size:12px;">
+                                Paid (${new Date(rec.date).toLocaleDateString('en-IN')}) [${esc(payMode)}]
+                                ${txnText}
+                            </td>
+                        </tr>`;
+                } else {
+                    feeRowsHtml += `
+                        <tr style="border-bottom:1px solid #e2e8f0;">
+                            <td style="padding:7px 8px; font-weight:700; color:#1e293b;">${esc(monthName)}</td>
+                            <td style="padding:7px 8px; font-weight:700; color:#000;">₹${esc(student.fee_amount || DEFAULT_FEE)}</td>
+                            <td style="padding:7px 8px; color:#dc2626; font-weight:800; font-size:12px;">Due</td>
+                        </tr>`;
+                }
+            }
+        }
+    });
+    if (!feeRowsHtml) {
+        feeRowsHtml = `<tr><td colspan="3" style="padding:10px; text-align:center; color:#64748b; font-size:12.5px;">No recent records.</td></tr>`;
+    }
+
+    // 🟢 Attendance Summary & Rows
+    const sortedDates = Object.keys(attendance).sort().reverse();
+    let totalPresent = 0, totalAbsent = 0, totalActivity = 0;
+    let attRowsHtml = '';
+
+    sortedDates.forEach(date => {
+        const entry = attendance[date]?.[student.id];
+        if (entry !== undefined && entry !== null) {
+            let isPresent = false, isAbsent = false, hasNote = false;
+            if (typeof entry === 'object') {
+                if (entry.status === 'present') isPresent = true;
+                if (entry.status === 'absent') isAbsent = true;
+                if (entry.note && entry.note.trim() !== '') hasNote = true;
+            } else if (typeof entry === 'string') {
+                if (entry === 'present') isPresent = true;
+                if (entry === 'absent') isAbsent = true;
+            }
+            if (isPresent) totalPresent++;
+            if (isAbsent) totalAbsent++;
+            if (isPresent || hasNote) totalActivity++;
+
+            const d = new Date(date);
+            const dateStr = d.toLocaleDateString('en-IN');
+            const dayName = d.toLocaleDateString('en-IN', { weekday: 'short' });
+            const status = (typeof entry === 'object') ? entry.status : entry;
+            const note = (typeof entry === 'object' && entry.note) ? entry.note : '';
+            const timeStr = (typeof entry === 'object' && entry.time) ? formatTime12H(entry.time) : '';
+
+            let statusHtml = `<span style="color:#64748b;">-</span>`;
+            if (status === 'present') statusHtml = `<span style="color:#15803d; font-weight:800;">Present</span>`;
+            else if (status === 'absent') statusHtml = `<span style="color:#dc2626; font-weight:800;">Absent</span>`;
+
+            attRowsHtml += `
+                <tr style="border-bottom:1px solid #e2e8f0;">
+                    <td style="padding:6px 8px; font-size:12px; color:#1e293b; white-space:nowrap; vertical-align:top;">
+                        <b>${esc(dateStr)}</b> (${esc(dayName)})${timeStr ? `<br><span style="font-size:10.5px; color:#64748b;">${esc(timeStr)}</span>` : ''}
+                    </td>
+                    <td style="padding:6px 8px; font-size:12px; vertical-align:top;">${statusHtml}</td>
+                    <td style="padding:6px 8px; font-size:12px; color:#334155; word-break:break-word; vertical-align:top;">${note ? esc(note) : '-'}</td>
+                </tr>`;
+        }
+    });
+    if (!attRowsHtml) {
+        attRowsHtml = `<tr><td colspan="3" style="padding:10px; text-align:center; color:#64748b; font-size:12.5px;">No attendance records found.</td></tr>`;
+    }
+
+    // 🟢 Practice Statistics & Logs (Recent 20)
+    let practiceSectionHtml = '';
+    if (student.practice_log && student.practice_log.length > 0) {
+        let classesToReport = ['All'];
+        let classList = student.class ? student.class.split(/[\/,]+/).map(c => c.trim()).filter(c => c.length > 0) : [];
+        if (classList.length > 1) classesToReport = ['All', ...classList];
+
+        let statsBlocksHtml = '';
+        classesToReport.forEach(subject => {
+            const stats = getPracticeStats(student, subject);
+            const title = subject === 'All'
+                ? (classList.length > 1 ? "Overall Practice (All Subjects)" : "Practice Stats")
+                : `Subject: ${subject}`;
+            const boxes = [
+                { label: "TODAY", val: formatPracticeTime(stats.today), color: "#6366f1" },
+                { label: "THIS WEEK", val: formatPracticeTime(stats.week), color: "#d97706" },
+                { label: "THIS MONTH", val: formatPracticeTime(stats.month), color: "#e11d48" },
+                { label: "THIS YEAR", val: formatPracticeTime(stats.year), color: "#2563eb" },
+                { label: "LIFETIME", val: formatPracticeTime(stats.lifetime), color: "#10b981" },
+                { label: "DAILY AVG", val: formatPracticeTime(stats.avg), color: "#db2777" }
+            ];
+            statsBlocksHtml += `
+                <div style="margin-bottom:10px;">
+                    <div style="font-size:13px; font-weight:800; color:#0369a1; margin-bottom:6px;">${esc(title)}</div>
+                    <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:7px;">
+                        ${boxes.map(b => `
+                            <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:8px 4px; text-align:center;">
+                                <div style="font-size:9.5px; font-weight:800; color:#64748b;">${b.label}</div>
+                                <div style="font-size:14.5px; font-weight:900; color:${b.color}; margin-top:2px;">${esc(b.val)}</div>
+                            </div>`).join('')}
+                    </div>
+                </div>`;
+        });
+
+        const recentLogs = [...student.practice_log].sort((a, b) => b.id - a.id).slice(0, 20);
+        const pracRowsHtml = recentLogs.map(log => {
+            const displayInst = log.instrument || (student.class ? student.class.split(',')[0].trim() : 'Music');
+            return `
+                <tr style="border-bottom:1px solid #e2e8f0;">
+                    <td style="padding:6px 6px; font-size:11.5px; color:#1e293b; vertical-align:top;">${esc(log.date)}<br><span style="font-size:10px; color:#64748b;">${esc(log.time)}</span></td>
+                    <td style="padding:6px 6px; font-size:11.5px; color:#0369a1; font-weight:700; vertical-align:top;">${esc(displayInst)}</td>
+                    <td style="padding:6px 6px; font-size:11.5px; color:#334155; word-break:break-word; vertical-align:top;">${esc(log.topic || 'Regular Practice')}</td>
+                    <td style="padding:6px 6px; font-size:11.5px; color:#15803d; font-weight:800; white-space:nowrap; text-align:right; vertical-align:top;">${esc(log.minutes)} mins</td>
+                </tr>`;
+        }).join('');
+
+        practiceSectionHtml = `
+            <div style="position:relative; z-index:2; margin-top:16px;">
+                <div style="font-size:15px; font-weight:800; color:#4a148c; border-bottom:2px solid #cbd5e1; padding-bottom:4px; margin-bottom:10px;">
+                    Practice History Statistics
+                </div>
+                ${statsBlocksHtml}
+                <div style="font-size:13.5px; font-weight:800; color:#1e293b; margin:12px 0 6px 0;">Practice Log Details (Recent 20)</div>
+                <table style="width:100%; border-collapse:collapse; border:1px solid #cbd5e1; background:#ffffff;">
+                    <thead>
+                        <tr style="background:#e2e8f0; color:#0f172a; font-size:11.5px; text-align:left;">
+                            <th style="padding:6px;">Date &amp; Time</th>
+                            <th style="padding:6px;">Subject</th>
+                            <th style="padding:6px;">Topic</th>
+                            <th style="padding:6px; text-align:right;">Duration</th>
+                        </tr>
+                    </thead>
+                    <tbody>${pracRowsHtml}</tbody>
+                </table>
+            </div>`;
+    }
+
+    // 🟢 টেমপ্লেট তৈরি (সরাসরি ইনলাইন স্টাইল — style.css ঝামেলা করবে না)
+    const oldTemp = document.getElementById('studentProfileMobileTemplate');
+    if (oldTemp) oldTemp.remove();
+
+    const wrapper = document.createElement('div');
+    wrapper.id = 'studentProfileMobileTemplate';
+    wrapper.style.cssText = "position:fixed; left:-10000px; top:0; width:600px; height:auto; background:#ffffff; color:#111111; font-family:'Hind Siliguri', sans-serif; padding:24px 24px 26px 24px; box-sizing:border-box; overflow:visible; pointer-events:none;";
+
+    wrapper.innerHTML = `
+        <div id="spMobileWatermarkLayer" style="position:absolute; top:0; left:0; right:0; bottom:0; pointer-events:none; z-index:5; overflow:hidden;"></div>
+
+        <!-- Header -->
+        <div style="position:relative; z-index:2; text-align:center; padding-bottom:10px; border-bottom:2.5px solid #4a148c;">
+            ${instituteLogo ? `<img src="${instituteLogo}" style="width:68px; height:68px; border-radius:50%; object-fit:cover; margin:0 auto 6px auto; display:block; border:2px solid #e2e8f0;">` : ''}
+            <h1 style="margin:0; font-size:21px; line-height:1.25; font-weight:800; color:#4a148c; text-transform:uppercase;">${esc(INSTITUTE_NAME)}</h1>
+            <div style="margin-top:5px; font-size:13.5px; font-weight:800; color:#475569; letter-spacing:0.8px;">STUDENT PROFILE REPORT</div>
+        </div>
+
+        <!-- Profile Box -->
+        <div style="position:relative; z-index:2; display:flex; justify-content:space-between; align-items:flex-start; gap:14px; border:1.5px solid #cbd5e1; border-radius:12px; padding:12px 14px; margin-top:14px; background:#ffffff;">
+            <div style="flex:1; min-width:0;">
+                <div style="display:flex; padding:3.5px 0; font-size:14px;"><span style="width:105px; flex-shrink:0; font-weight:700; color:#334155;">Name:</span><span style="flex:1; font-weight:800; color:#000; border-bottom:1px dotted #94a3b8; word-break:break-word;">${esc(student.name)}</span></div>
+                <div style="display:flex; padding:3.5px 0; font-size:14px;"><span style="width:105px; flex-shrink:0; font-weight:700; color:#334155;">Gender:</span><span style="flex:1; font-weight:700; color:#000; border-bottom:1px dotted #94a3b8;">${esc(student.gender || 'Not Set')}</span></div>
+                <div style="display:flex; padding:3.5px 0; font-size:14px;"><span style="width:105px; flex-shrink:0; font-weight:700; color:#334155;">ID No:</span><span style="flex:1; font-weight:700; color:#000; border-bottom:1px dotted #94a3b8;">${esc(student.serial_no)}</span></div>
+                <div style="display:flex; padding:3.5px 0; font-size:14px;"><span style="width:105px; flex-shrink:0; font-weight:700; color:#334155;">Class:</span><span style="flex:1; font-weight:700; color:#000; border-bottom:1px dotted #94a3b8; word-break:break-word;">${esc(student.class || 'N/A')}</span></div>
+                <div style="display:flex; padding:3.5px 0; font-size:14px;"><span style="width:105px; flex-shrink:0; font-weight:700; color:#334155;">Fees:</span><span style="flex:1; font-weight:700; color:#000; border-bottom:1px dotted #94a3b8;">Rs. ${esc(student.fee_amount || DEFAULT_FEE)} ${esc(feeTypeLabel)}</span></div>
+                <div style="display:flex; padding:3.5px 0; font-size:14px;"><span style="width:105px; flex-shrink:0; font-weight:700; color:#334155;">Joined:</span><span style="flex:1; font-weight:700; color:#000; border-bottom:1px dotted #94a3b8;">${esc(joinDateStr)}</span></div>
+                ${statusRowHtml}
+            </div>
+            <div style="flex-shrink:0;">
+                ${student.photo
+                    ? `<img src="${student.photo}" style="width:94px; height:106px; object-fit:cover; border:2.5px solid #000000; display:block; background:#f8fafc;">`
+                    : `<div style="width:94px; height:106px; border:2px solid #94a3b8; background:#f1f5f9; display:flex; align-items:center; justify-content:center; font-size:11px; color:#64748b; font-weight:700;">No Photo</div>`}
+            </div>
+        </div>
+
+        <!-- Contact Info -->
+        <div style="position:relative; z-index:2; margin-top:14px; border:1px solid #cbd5e1; border-radius:10px; padding:10px 14px; background:#f8fafc;">
+            <div style="font-size:14.5px; font-weight:800; color:#4a148c; margin-bottom:6px;">Contact Info</div>
+            <div style="display:flex; padding:2.5px 0; font-size:13.5px;"><span style="width:105px; flex-shrink:0; font-weight:700; color:#334155;">Phone:</span><span style="flex:1; font-weight:600; color:#000;">${esc(phoneDisplay)}</span></div>
+            <div style="display:flex; padding:2.5px 0; font-size:13.5px;"><span style="width:105px; flex-shrink:0; font-weight:700; color:#334155;">Guardian:</span><span style="flex:1; font-weight:600; color:#000;">${esc(student.guardian || 'N/A')}</span></div>
+            <div style="display:flex; padding:2.5px 0; font-size:13.5px;"><span style="width:105px; flex-shrink:0; font-weight:700; color:#334155;">Address:</span><span style="flex:1; font-weight:600; color:#000; word-break:break-word;">${esc(student.address || 'N/A')}</span></div>
+        </div>
+
+        <!-- Fee Payment History -->
+        <div style="position:relative; z-index:2; margin-top:16px;">
+            <div style="font-size:15px; font-weight:800; color:#4a148c; border-bottom:2px solid #cbd5e1; padding-bottom:4px; margin-bottom:8px;">
+                Fee Payment History (Recent)
+            </div>
+            <table style="width:100%; border-collapse:collapse; border:1px solid #cbd5e1; background:#ffffff; font-size:12.5px;">
+                <thead>
+                    <tr style="background:#e2e8f0; color:#0f172a; text-align:left;">
+                        <th style="padding:7px 8px;">Month</th>
+                        <th style="padding:7px 8px;">Amount</th>
+                        <th style="padding:7px 8px;">Status</th>
+                    </tr>
+                </thead>
+                <tbody>${feeRowsHtml}</tbody>
+            </table>
+        </div>
+
+        <!-- Attendance & Class Notes -->
+        <div style="position:relative; z-index:2; margin-top:16px;">
+            <div style="font-size:15px; font-weight:800; color:#4a148c; border-bottom:2px solid #cbd5e1; padding-bottom:4px; margin-bottom:8px;">
+                Attendance &amp; Class Notes
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-bottom:10px;">
+                <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:8px 4px; text-align:center;">
+                    <div style="font-size:9.5px; font-weight:800; color:#64748b;">TOTAL PRESENT</div>
+                    <div style="font-size:17px; font-weight:900; color:#10b981;">${totalPresent}</div>
+                </div>
+                <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:8px 4px; text-align:center;">
+                    <div style="font-size:9.5px; font-weight:800; color:#64748b;">TOTAL ABSENT</div>
+                    <div style="font-size:17px; font-weight:900; color:#dc2626;">${totalAbsent}</div>
+                </div>
+                <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:8px 4px; text-align:center;">
+                    <div style="font-size:9.5px; font-weight:800; color:#64748b;">TOTAL ACTIVITY</div>
+                    <div style="font-size:17px; font-weight:900; color:#2563eb;">${totalActivity}</div>
+                </div>
+            </div>
+            <table style="width:100%; border-collapse:collapse; border:1px solid #cbd5e1; background:#ffffff;">
+                <thead>
+                    <tr style="background:#e2e8f0; color:#0f172a; font-size:12px; text-align:left;">
+                        <th style="padding:7px 8px;">Date &amp; Time</th>
+                        <th style="padding:7px 8px;">Status</th>
+                        <th style="padding:7px 8px;">Topic / Note</th>
+                    </tr>
+                </thead>
+                <tbody>${attRowsHtml}</tbody>
+            </table>
+        </div>
+
+        ${practiceSectionHtml}
+
+        <!-- Footer -->
+        <div style="position:relative; z-index:2; display:flex; justify-content:space-between; align-items:flex-end; margin-top:26px; padding-top:12px; border-top:1.5px solid #cbd5e1;">
+            <div style="font-size:12.5px; font-weight:700; color:#334155;">
+                Generated Date: ${esc(currentDate)}
+            </div>
+            <div style="text-align:center;">
+                ${authorizedSignature ? `<img src="${authorizedSignature}" style="max-height:52px; max-width:140px; object-fit:contain; display:block; margin:0 auto 2px auto;">` : `<div style="height:40px;"></div>`}
+                <div style="border-top:1.5px solid #222; padding-top:3px; font-size:12.5px; font-weight:800; color:#000;">Authorized Signature</div>
+                <div style="font-size:11.5px; font-style:italic; color:#334155;">(${esc(MY_NAME)})</div>
+            </div>
+        </div>
+    `;
+
+    document.body.appendChild(wrapper);
+
+    setTimeout(async () => {
+        try {
+            if (document.fonts && document.fonts.ready) {
+                await document.fonts.ready;
+            }
+        } catch (e) {}
+
+        try {
+            const captureWidth = 600;
+            const captureHeight = Math.max(wrapper.scrollHeight, wrapper.offsetHeight);
+
+            // 🟢 পেজের উচ্চতা অনুযায়ী লোগো ওয়াটারমার্ক বসানো (বড় পেজ হলে প্রতি ~900px পরপর হালকা লোগো)
+            const wmLayer = wrapper.querySelector('#spMobileWatermarkLayer');
+            if (wmLayer && instituteLogo) {
+                if (captureHeight <= 1200) {
+                    wmLayer.innerHTML = `<img src="${instituteLogo}" style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:300px; height:300px; object-fit:contain; opacity:0.07;">`;
+                } else {
+                    let wmHtml = '';
+                    for (let posY = 480; posY < captureHeight - 150; posY += 920) {
+                        wmHtml += `<img src="${instituteLogo}" style="position:absolute; top:${posY}px; left:50%; transform:translate(-50%,-50%); width:290px; height:290px; object-fit:contain; opacity:0.07;">`;
+                    }
+                    wmLayer.innerHTML = wmHtml;
+                }
+            }
+
+            // 🟢 খুব বড় লিস্টেও যাতে মোবাইলের মেমোরি ক্র্যাশ না করে তাই নিরাপদ scale
+            const safeScale = captureHeight > 6500 ? 1 : (captureHeight > 3800 ? 1.25 : 1.5);
+
+            const canvas = await html2canvas(wrapper, {
+                scale: safeScale,
+                useCORS: true,
+                logging: false,
+                backgroundColor: '#ffffff',
+                width: captureWidth,
+                height: captureHeight,
+                windowWidth: 650,
+                windowHeight: captureHeight + 40,
+                x: 0,
+                y: 0,
+                scrollX: 0,
+                scrollY: 0,
+                onclone: (clonedDoc) => {
+                    const clonedEl = clonedDoc.getElementById('studentProfileMobileTemplate');
+                    if (clonedEl) {
+                        clonedDoc.body.style.margin = '0';
+                        clonedDoc.body.style.padding = '0';
+                        clonedDoc.body.innerHTML = '';
+                        clonedEl.style.position = 'relative';
+                        clonedEl.style.left = '0';
+                        clonedEl.style.top = '0';
+                        clonedEl.style.margin = '0';
+                        clonedEl.style.width = captureWidth + 'px';
+                        clonedEl.style.height = 'auto';
+                        clonedDoc.body.appendChild(clonedEl);
+                    }
+                }
+            });
+
+            wrapper.remove();
+
+            const imgData = canvas.toDataURL('image/jpeg', 0.88);
+            const { jsPDF } = window.jspdf;
+            const pdfWidth = 140;
+            const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+
+            const pdf = new jsPDF({
+                orientation: 'p',
+                unit: 'mm',
+                format: [pdfWidth, pdfHeight]
+            });
+            pdf.addImage(imgData, 'JPEG', 0, 0, pdfWidth, pdfHeight);
+
+            const fileName = `${(student.name || 'Student').replace(/\s+/g, '_')}_Profile_Mobile.pdf`;
+            window.tempProfileMobilePdf = pdf;
+            const pdfBlob = pdf.output('blob');
+            window.tempProfileMobileFile = new File([pdfBlob], fileName, { type: 'application/pdf' });
+            window.tempProfileMobileFileName = fileName;
+
+            Swal.close();
+
+            Swal.fire({
+                title: 'Mobile Profile PDF Ready!',
+                html: `
+                    <div style="display:flex; flex-direction:column; gap:10px; margin-top:10px;">
+                        <button onclick="window.shareProfileMobilePdf()" style="width:100%; padding:12px; border:none; border-radius:10px; background:#25D366; color:#fff; font-size:14px; font-weight:700; cursor:pointer;">
+                            <i class="fab fa-whatsapp"></i> Share PDF
+                        </button>
+                        <button onclick="window.downloadProfileMobilePdf()" style="width:100%; padding:12px; border:none; border-radius:10px; background:var(--primary); color:#fff; font-size:14px; font-weight:700; cursor:pointer;">
+                            <i class="fas fa-download"></i> Download PDF
+                        </button>
+                    </div>
+                `,
+                icon: 'success',
+                showConfirmButton: true,
+                confirmButtonText: 'Close',
+                confirmButtonColor: '#ef4444',
+                didOpen: () => {
+                    const c = Swal.getContainer();
+                    if (c) c.style.zIndex = '9999999';
+                }
+            });
+        } catch (err) {
+            wrapper.remove();
+            console.error(err);
+            Swal.fire({
+                title: 'Error',
+                text: 'Failed to generate Mobile PDF.',
+                icon: 'error',
+                didOpen: () => {
+                    const c = Swal.getContainer();
+                    if (c) c.style.zIndex = '9999999';
+                }
+            });
+        }
+    }, 250);
+};
+
+window.shareProfileMobilePdf = async function() {
+    const file = window.tempProfileMobileFile;
+    const pdf = window.tempProfileMobilePdf;
+    const fileName = window.tempProfileMobileFileName || 'Student_Profile_Mobile.pdf';
+    if (navigator.canShare && navigator.share && file && navigator.canShare({ files: [file] })) {
+        try {
+            await navigator.share({ files: [file], title: 'Student Profile Report' });
+        } catch (err) {
+            if (err.name !== 'AbortError' && pdf) pdf.save(fileName);
+        }
+    } else if (pdf) {
+        pdf.save(fileName);
+    }
+};
+
+window.downloadProfileMobilePdf = function() {
+    if (window.tempProfileMobilePdf) {
+        window.tempProfileMobilePdf.save(window.tempProfileMobileFileName || 'Student_Profile_Mobile.pdf');
+    }
+};
 
 function calculateMonthStats(monthStr) { let income = 0; let studentCount = 0; if(fees[monthStr]) { Object.values(fees[monthStr]).forEach(record => { if(record.status === 'paid') income += record.amount; }); } students.forEach(student => { if(wasStudentActiveDuringMonth(student, monthStr)) { studentCount++; } }); return { income, studentCount }; }
 
@@ -4661,7 +5234,36 @@ function toggleReportInputs() {
 
 
 
-function searchTable(inputId, tableId) { const input = document.getElementById(inputId), filter = input.value.toUpperCase(), table = document.getElementById(tableId), tr = table.getElementsByTagName("tr"); for (let i = 1; i < tr.length; i++) { const rowText = tr[i].textContent || tr[i].innerText; if (rowText.toUpperCase().indexOf(filter) > -1) { tr[i].style.display = ""; } else { tr[i].style.display = "none"; } } }
+function searchTable(inputId, tableId) {
+    const input = document.getElementById(inputId);
+    const table = document.getElementById(tableId);
+    if (!input || !table) return;
+
+    const filter = input.value.trim().toUpperCase();
+    const filterLower = filter.toLowerCase();
+    const tr = table.getElementsByTagName("tr");
+
+    for (let i = 1; i < tr.length; i++) {
+        const rowText = (tr[i].textContent || tr[i].innerText).toUpperCase();
+        const genderEl = tr[i].hasAttribute('data-gender') ? tr[i] : tr[i].querySelector('[data-gender]');
+        const rowGender = genderEl ? (genderEl.getAttribute('data-gender') || '').trim().toLowerCase() : '';
+
+        let isMatch = false;
+        if (!filter) {
+            isMatch = true;
+        } else if (genderEl && (filterLower === 'male' || filterLower === 'female' || filterLower === 'other')) {
+            // পুরো Male / Female / Other লিখলে Exact Match দেখাবে
+            isMatch = (rowGender === filterLower);
+        } else if (genderEl && filterLower.length >= 2 && rowGender && rowGender.startsWith(filterLower)) {
+            // Mal, Fem, Oth এভাবে অর্ধেক লিখলেও সাথে সাথে দেখাবে
+            isMatch = true;
+        } else {
+            isMatch = (rowText.indexOf(filter) > -1);
+        }
+
+        tr[i].style.display = isMatch ? "" : "none";
+    }
+}
 
 function switchStudentView(view) {
     currentStudentView = view;
@@ -4725,7 +5327,7 @@ function loadStudentsList(showAll = false) {
         
         // 🟢 নতুন: সরাসরি DOM এ append না করে String-এ row তৈরি করা হচ্ছে
         const rowString = `
-            <tr class="${rowClass}">
+            <tr class="${rowClass}" data-gender="${(student.gender || '').toLowerCase()}">
                 <td>${getStudentHtml(student)}</td>
                 <td>${student.class || 'N/A'}${dayTimeStr}</td>
                 <td>₹${student.fee_amount || DEFAULT_FEE}</td>
@@ -5892,6 +6494,22 @@ document.getElementById('modalFeeAmount').textContent = `₹${student.fee_amount
         dobDisplay = `${dateStr} <br><span style="font-size:11px; color: #000000; font-weight:600; background: #e2e8f0; padding: 2px 6px; border-radius: 4px; margin-top: 4px; display: inline-block;">(Age: ${ageStr})</span>`;
     }
     document.getElementById('modalDOB').innerHTML = dobDisplay; 
+    // 🟢 Student Profile Popup-এ Gender দেখানোর লজিক
+    let genderEl = document.getElementById('modalGender');
+    if (!genderEl) {
+        const dobEl = document.getElementById('modalDOB');
+        if (dobEl && dobEl.parentElement) {
+            const genderRow = document.createElement('div');
+            genderRow.id = 'modalGenderRow';
+            genderRow.style.cssText = 'display:flex; justify-content:space-between; align-items:center; padding: 8px 0; border-bottom: 1px dashed var(--border-color); font-size: 13px;';
+            genderRow.innerHTML = `<span style="font-weight:600; color:var(--text-muted);"><i class="fas fa-venus-mars" style="color:var(--primary); margin-right:5px;"></i>Gender:</span> <span id="modalGender" style="font-weight:700; color:var(--text-main);"></span>`;
+            dobEl.parentElement.insertAdjacentElement('afterend', genderRow);
+            genderEl = document.getElementById('modalGender');
+        }
+    }
+    if (genderEl) {
+        genderEl.textContent = student.gender || 'Not Set';
+    }
     
 // 🟢 FIX: Joining Date এর নিচে Total Active Duration যোগ করা হলো
 // 🟢 FIX: Joining Date এর নিচে Total Active Duration যোগ করা হলো (Clickable)
@@ -8364,6 +8982,9 @@ function openEditStudentModal(id) {
     }
 
     document.getElementById('editPhone').value = student.phone || '';
+    if (document.getElementById('editStudentGender')) {
+    document.getElementById('editStudentGender').value = student.gender || '';
+}
     if (document.getElementById('editAltPhone')) document.getElementById('editAltPhone').value = student.altPhone || ''; // 🟢 NEW
     document.getElementById('editGuardianName').value = student.guardian || '';
     document.getElementById('editStudentEmail').value = student.email || '';
@@ -8418,6 +9039,9 @@ async function saveStudentChanges() {
     const email = document.getElementById('editStudentEmail').value;
     const address = document.getElementById('editAddress').value;
     const dob = document.getElementById('editStudentDOB').value;
+    const gender = document.getElementById('editStudentGender')
+    ? document.getElementById('editStudentGender').value
+    : (students[studentIndex].gender || '');
     const allowProfile = document.getElementById('editAllowProfile').checked;
     
     let allowPracticeLog = true;
@@ -8436,7 +9060,7 @@ async function saveStudentChanges() {
     students[studentIndex] = {
         ...students[studentIndex],
         name, class: className, class_day: day, class_time: time,
-        fee_amount: fee, fee_type: feeType, phone,altPhone: altPhone, guardian, email, address, dob, // 🟢 NEW: fee_type সেভ হলো
+        fee_amount: fee, fee_type: feeType, phone,altPhone: altPhone, guardian, email, address, dob, gender,// 🟢 NEW: fee_type সেভ হলো
         photo: finalPhoto,
         allow_profile_view: allowProfile,
         allow_practice_log: allowPracticeLog
@@ -10004,7 +10628,7 @@ window.downloadSaleReceiptOnly = function() {
 };
 
 // ==========================================
-// 🟢 PENDING ACCESSORY DUES POPUP (FIXED)
+// 🟢 PENDING ACCESSORY DUES POPUP (THEME ADAPTIVE)
 // ==========================================
 window.showSalesDuesPopup = function() {
     let selectedYear = document.getElementById('salesYearFilter') ? document.getElementById('salesYearFilter').value : 'Lifetime';
@@ -10047,24 +10671,24 @@ window.showSalesDuesPopup = function() {
         }
 
         duesHtml += `
-            <div style="background: #3b2a82; border-radius: 15px; padding: 15px; margin-bottom: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+            <div style="background: var(--bg-body); border: 2px solid var(--primary); border-radius: 15px; padding: 15px; margin-bottom: 15px; box-shadow: 0 4px 10px rgba(0,0,0,0.08);">
                 <div style="display: flex; gap: 15px; align-items: center; margin-bottom: 15px;">
-                    <img src="${studentImg}" style="width: 60px; height: 60px; border-radius: 50%; object-fit: cover; border: 2px solid #cbd5e1;">
+                    <img src="${studentImg}" style="width: 60px; height: 60px; border-radius: 50%; object-fit: cover; border: 2px solid var(--primary);">
                     <div style="text-align: left;">
-                        <div style="color: white; font-size: 16px; font-weight: 900; line-height: 1.2;">${s.studentName}</div>
-                        <div style="color: #94a3b8; font-size: 12px; margin-top: 4px;"><strong>Date:</strong> ${dateStr}</div>
+                        <div style="color: var(--text-main); font-size: 16px; font-weight: 900; line-height: 1.2;">${s.studentName}</div>
+                        <div style="color: var(--text-muted); font-size: 12px; margin-top: 4px;"><strong>Date:</strong> ${dateStr}</div>
                     </div>
                 </div>
-                <div style="background: #2e1d6b; border-radius: 10px; padding: 10px; text-align: left; margin-bottom: 15px;">
-                    <span style="color: white; font-weight: bold; font-size: 14px;">Item:</span> 
-                    <span style="color: #38bdf8; font-size: 14px; font-weight: 500;">${itemName}</span>
+                <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 10px; padding: 10px; text-align: left; margin-bottom: 15px;">
+                    <span style="color: var(--text-main); font-weight: bold; font-size: 14px;">Item:</span> 
+                    <span style="color: var(--primary); font-size: 14px; font-weight: 700;">${itemName}</span>
                 </div>
-                <div style="background: #fff5f5; border-radius: 12px; padding: 12px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                <div style="background: var(--bg-card); border: 1.5px dashed var(--danger); border-radius: 12px; padding: 12px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
                     <div style="text-align: left;">
-                        <div style="color: #ef4444; font-size: 10px; font-weight: 900; letter-spacing: 0.5px;">TOTAL DUE</div>
-                        <div style="color: #ef4444; font-size: 22px; font-weight: 900;">₹${s.due}</div>
+                        <div style="color: var(--danger); font-size: 10px; font-weight: 900; letter-spacing: 0.5px;">TOTAL DUE</div>
+                        <div style="color: var(--danger); font-size: 22px; font-weight: 900;">₹${s.due}</div>
                     </div>
-                    <button onclick="Swal.close(); setTimeout(() => window.paySaleDue(${safeId}), 300);" style="background: #10b981; color: white; border: none; padding: 10px 20px; border-radius: 8px; font-weight: 900; font-size: 14px; cursor: pointer; box-shadow: 0 2px 4px rgba(16,185,129,0.3);">
+                    <button onclick="Swal.close(); setTimeout(() => window.paySaleDue(${safeId}), 300);" style="background: var(--success, #10b981); color: white; border: none; padding: 10px 20px; border-radius: 8px; font-weight: 900; font-size: 14px; cursor: pointer; box-shadow: 0 2px 4px rgba(16,185,129,0.3);">
                         Pay Now <i class="fas fa-chevron-right" style="font-size:11px; margin-left:4px;"></i>
                     </button>
                 </div>
@@ -10088,13 +10712,14 @@ window.showSalesDuesPopup = function() {
     duesHtml += `</div>`;
 
     Swal.fire({
-        title: '<div style="color: #ef4444; font-size: 22px; font-weight: 900; line-height: 1.3;"><i class="fas fa-exclamation-circle"></i> Pending Accessory Dues</div>',
+        title: '<div style="color: var(--danger, #ef4444); font-size: 22px; font-weight: 900; line-height: 1.3;"><i class="fas fa-exclamation-circle"></i> Pending Accessory Dues</div>',
         html: duesHtml,
         showConfirmButton: false,
         showCloseButton: false, 
-        footer: '<button onclick="Swal.close()" style="background: #ef4444; color: white; border: none; padding: 12px 30px; border-radius: 8px; font-weight: bold; font-size: 16px; cursor: pointer;">Close</button>',
-        background: '#1e0b58', 
-        customClass: { popup: 'rounded-3xl border-2 border-indigo-500/30' },
+        footer: '<button onclick="Swal.close()" style="background: var(--danger, #ef4444); color: white; border: none; padding: 12px 30px; border-radius: 8px; font-weight: bold; font-size: 16px; cursor: pointer;">Close</button>',
+        background: 'var(--bg-card)',
+        color: 'var(--text-main)',
+        customClass: { popup: 'rounded-3xl' },
         width: '95%',
         padding: '20px 10px'
     });
