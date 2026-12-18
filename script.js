@@ -5784,15 +5784,47 @@ function renderAttendance() {
     const activeStudents = students.filter(s => isStudentCurrentlyActive(s, dateInput));
 
     activeStudents.sort((a, b) => {
-        const getScore = (student) => {
-            const entry = attendance[dateInput]?.[student.id];
+        const entryA = attendance[dateInput]?.[a.id];
+        const entryB = attendance[dateInput]?.[b.id];
+
+        const getScore = (student, entry) => {
             const status = (typeof entry === 'object' && entry !== null) ? entry.status : entry;
-            if (status === 'present') return 4; 
-            if (status === 'absent') return 3;  
-            if (student.class_day === currentDayName) return 2; 
-            return 1; 
+            const note = (typeof entry === 'object' && entry !== null && entry.note) ? entry.note.trim() : '';
+
+            if (status === 'present') return 5;                 // ১. সবার ওপরে: Present
+            if (status !== 'absent' && note !== '') return 4;   // ২. Present-এর ঠিক নিচে: শুধু ক্লাস নোট
+            if (status === 'absent') return 3;                  // ৩. Absent
+            if (student.class_day === currentDayName) return 2; // ৪. আজকের ব্যাচ
+            return 1;                                           // ৫. বাকিরা
         };
-        return getScore(b) - getScore(a); 
+
+        const scoreA = getScore(a, entryA);
+        const scoreB = getScore(b, entryB);
+
+        if (scoreB !== scoreA) {
+            return scoreB - scoreA;
+        }
+
+        // 🟢 Present (5) বা Absent (3) হলে সর্বশেষ মার্ক করা স্টুডেন্ট আগে থাকবে
+        if (scoreA === 5 || scoreA === 3) {
+            const markedA = (typeof entryA === 'object' && entryA !== null && entryA.markedAt) ? Number(entryA.markedAt) : 0;
+            const markedB = (typeof entryB === 'object' && entryB !== null && entryB.markedAt) ? Number(entryB.markedAt) : 0;
+            if (markedB !== markedA) return markedB - markedA;
+
+            const timeA = (typeof entryA === 'object' && entryA !== null && entryA.time) ? entryA.time : "00:00";
+            const timeB = (typeof entryB === 'object' && entryB !== null && entryB.time) ? entryB.time : "00:00";
+            if (timeB > timeA) return 1;
+            if (timeB < timeA) return -1;
+        }
+
+        // 🟢 শুধু ক্লাস নোট (4) হলে সর্বশেষ নোট দেওয়া স্টুডেন্ট আগে থাকবে
+        if (scoreA === 4) {
+            const noteAtA = (typeof entryA === 'object' && entryA !== null && entryA.noteAt) ? Number(entryA.noteAt) : 0;
+            const noteAtB = (typeof entryB === 'object' && entryB !== null && entryB.noteAt) ? Number(entryB.noteAt) : 0;
+            if (noteAtB !== noteAtA) return noteAtB - noteAtA;
+        }
+
+        return 0;
     });
 
     let tableHtml = '';
@@ -5867,7 +5899,13 @@ window.markAttendance = async function(studentId, status) {
 
     if (status === 'clear') { 
         if (existingNote) {
-            attendance[date][studentId] = { status: null, time: '', note: existingNote, instrument: existingInst };
+            attendance[date][studentId] = {
+                ...currentEntry,
+                status: null,
+                time: '',
+                note: existingNote,
+                instrument: existingInst
+            };
         } else {
             delete attendance[date][studentId]; 
 
@@ -5944,7 +5982,8 @@ window.markAttendance = async function(studentId, status) {
             status: status, 
             time: timeToSave,
             note: existingNote,
-            instrument: selectedInstrument
+            instrument: selectedInstrument,
+            markedAt: Date.now()
         }; 
     }
     
@@ -6059,10 +6098,15 @@ async function addAttendanceNote(studentId) {
     if (isConfirmed && text !== undefined) {
         const newNoteTrimmed = text.trim();
 
+        const noteAtVal = newNoteTrimmed
+            ? ((newNoteTrimmed === existingNote.trim() && currentEntry.noteAt) ? currentEntry.noteAt : Date.now())
+            : null;
+
         if (!attendance[date]) attendance[date] = {};
         attendance[date][studentId] = {
-            ...currentEntry, 
-            note: newNoteTrimmed
+            ...currentEntry,
+            note: newNoteTrimmed,
+            noteAt: noteAtVal
         };
         
         renderAttendance();
@@ -6108,10 +6152,16 @@ window.saveTempNoteAndOpenMaterial = function(studentId, date) {
         if (!attendance[date]) attendance[date] = {};
         const currentEntry = attendance[date][studentId] || {};
         
+        const typedNoteTrimmed = typedNote.trim();
+        const prevNote = (currentEntry.note || '').trim();
         attendance[date][studentId] = {
             ...currentEntry,
-            note: typedNote
+            note: typedNote,
+            noteAt: typedNoteTrimmed
+                ? ((typedNoteTrimmed === prevNote && currentEntry.noteAt) ? currentEntry.noteAt : Date.now())
+                : null
         };
+        if (typeof renderAttendance === 'function') renderAttendance();
         
         // ব্যাকগ্রাউন্ডে ডাটাবেসে সেভ করার কমান্ড দিয়ে রাখলাম
         saveData().catch(e => console.log("Temp note saved locally."));
@@ -7098,8 +7148,23 @@ function showAttendanceList(type) {
         title = `Absent Students (${new Date(date).toLocaleDateString('en-IN')})`;
     }
 
-    // 🟢 NEW: Time-based Sorting Logic (যারটা শেষে মার্ক করা হয়েছে, সে উপরে থাকবে)
+    // 🟢 Time-based Sorting Logic (সবার শেষে মার্ক করা স্টুডেন্ট সবার ওপরে থাকবে)
     if (type === 'present' || type === 'absent') {
+        list.sort((a, b) => {
+            const entryA = attendance[date]?.[a.id];
+            const entryB = attendance[date]?.[b.id];
+
+            const markedA = (typeof entryA === 'object' && entryA !== null && entryA.markedAt) ? Number(entryA.markedAt) : 0;
+            const markedB = (typeof entryB === 'object' && entryB !== null && entryB.markedAt) ? Number(entryB.markedAt) : 0;
+            if (markedB !== markedA) return markedB - markedA;
+
+            const timeA = (typeof entryA === 'object' && entryA !== null && entryA.time) ? entryA.time : "00:00";
+            const timeB = (typeof entryB === 'object' && entryB !== null && entryB.time) ? entryB.time : "00:00";
+            if (timeB > timeA) return 1;
+            if (timeB < timeA) return -1;
+            return 0;
+        });
+    } {
         list.sort((a, b) => {
             const entryA = attendance[date]?.[a.id];
             const entryB = attendance[date]?.[b.id];
