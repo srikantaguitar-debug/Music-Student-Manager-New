@@ -16977,3 +16977,788 @@ window.showReportCategoryStudents = function(type) {
         modal.style.display = 'flex';
     }
 };
+// =========================================================================
+// 🟢 MISSED CLASSES CHECKER (COMPLETE SYSTEM - REPORTS TAB + STAT POPUPS)
+// =========================================================================
+
+window.MISSED_WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+window.missedTrackerState = window.missedTrackerState || { mode: 'date', filter: 'missed' };
+
+function missedEscHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function missedParseLocalYMD(dateStr) {
+    if (!dateStr) return null;
+    const clean = String(dateStr).split('T')[0];
+    const parts = clean.split('-').map(Number);
+    if (parts.length !== 3 || parts.some(isNaN)) return null;
+    return new Date(parts[0], parts[1] - 1, parts[2]);
+}
+
+function missedFormatDateIN(dateStr) {
+    const dt = missedParseLocalYMD(dateStr);
+    if (!dt) return dateStr;
+    return dt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+function missedGetLocalTodayYMD() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+}
+
+function missedIsStudentActiveOnDate(student, dateStr) {
+    if (!student) return false;
+    const targetDate = missedParseLocalYMD(dateStr);
+    if (!targetDate) {
+        return typeof window.isStudentCurrentlyActive === 'function' ? window.isStudentCurrentlyActive(student) : true;
+    }
+    targetDate.setHours(23, 59, 59, 999);
+
+    if (student.joining_date) {
+        const joinDate = missedParseLocalYMD(student.joining_date);
+        if (joinDate) {
+            joinDate.setHours(0, 0, 0, 0);
+            if (targetDate < joinDate) return false;
+        }
+    }
+
+    if (!student.status || !student.status.history || student.status.history.length === 0) {
+        return student.status?.isActive !== false;
+    }
+
+    const history = [...student.status.history].sort((a, b) => {
+        const da = missedParseLocalYMD(a.date) || new Date(a.date);
+        const db = missedParseLocalYMD(b.date) || new Date(b.date);
+        return da - db;
+    });
+
+    let currentStatus = 'Active';
+    for (let i = 0; i < history.length; i++) {
+        const hDate = missedParseLocalYMD(history[i].date) || new Date(history[i].date);
+        hDate.setHours(0, 0, 0, 0);
+        if (hDate <= targetDate) {
+            currentStatus = history[i].status;
+        } else {
+            break;
+        }
+    }
+    return currentStatus === 'Active';
+}
+
+function getMissedDataForDate(dateStr) {
+    const dt = missedParseLocalYMD(dateStr);
+    const dayName = dt ? window.MISSED_WEEKDAYS[dt.getDay()] : '';
+    const dayRecords = (typeof attendance !== 'undefined' && attendance && attendance[dateStr]) ? attendance[dateStr] : {};
+    const studentList = (typeof students !== 'undefined' && Array.isArray(students)) ? students : [];
+
+    const scheduled = [];
+    const present = [];
+    const absent = [];
+    const noteOnly = [];
+    const unmarked = [];
+    let scheduledTotal = 0;
+
+    studentList.forEach(s => {
+        const entry = dayRecords[s.id];
+        const status = (entry && typeof entry === 'object') ? entry.status : (typeof entry === 'string' ? entry : null);
+        const note = (entry && typeof entry === 'object' && entry.note) ? String(entry.note).trim() : '';
+        const isActive = missedIsStudentActiveOnDate(s, dateStr);
+        const isScheduled = isActive && ((s.class_day || '').trim().toLowerCase() === dayName.toLowerCase());
+
+        if (isScheduled) scheduledTotal++;
+        if (!isScheduled && !entry) return;
+
+        let computedStatus = 'unmarked';
+        if (status === 'present') {
+            computedStatus = 'present';
+            present.push({ student: s, status: 'present', note, isScheduled });
+        } else if (status === 'absent') {
+            computedStatus = 'absent';
+            absent.push({ student: s, status: 'absent', note, isScheduled });
+        } else if (note !== '') {
+            computedStatus = 'noteOnly';
+            noteOnly.push({ student: s, status: 'noteOnly', note, isScheduled });
+        } else if (isScheduled) {
+            computedStatus = 'unmarked';
+            unmarked.push({ student: s, status: 'unmarked', note: '', isScheduled: true });
+        }
+
+        if (isScheduled) {
+            scheduled.push({ student: s, status: computedStatus, note, isScheduled: true });
+        }
+    });
+
+    const hasAnyRecord = (present.length + absent.length + noteOnly.length) > 0;
+    const missed = [...absent, ...unmarked];
+
+    return {
+        dateStr,
+        dayName,
+        scheduledTotal,
+        scheduled,
+        present,
+        absent,
+        noteOnly,
+        unmarked,
+        missed,
+        hasAnyRecord
+    };
+}
+
+function attachMissedBtnClick(btn) {
+    btn.onclick = function(e) {
+        if (e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+        try {
+            window.openMissedClassTracker();
+        } catch (err) {
+            console.error('Missed Classes Checker Error:', err);
+            alert('Missed Classes Checker Error: ' + (err && err.message ? err.message : err));
+        }
+    };
+}
+
+function findReportsTabContainer() {
+    const customSlot = document.getElementById('missedClassBtnSlot');
+    if (customSlot) return customSlot;
+
+    const commonIds = [
+        'reports', 'report', 'reportsTab', 'reportTab',
+        'reports-tab', 'report-tab', 'reportsSection', 'reportSection'
+    ];
+    for (const id of commonIds) {
+        const el = document.getElementById(id);
+        if (el) return el;
+    }
+
+    const attTab = document.getElementById('attendance');
+    if (attTab && attTab.parentElement) {
+        const sibling = Array.from(attTab.parentElement.children).find(el =>
+            el !== attTab && /report/i.test(el.id || '')
+        );
+        if (sibling) return sibling;
+    }
+
+    return Array.from(document.querySelectorAll('div, section')).find(el => {
+        const id = el.id || '';
+        const cls = typeof el.className === 'string' ? el.className : '';
+        return /report/i.test(id) &&
+               /(tab|section|page|content|pane)/i.test(cls) &&
+               !/modal|btn|button|table|row|header/i.test(id);
+    }) || null;
+}
+
+window.injectMissedClassButton = function() {
+    const target = findReportsTabContainer();
+    if (!target) return;
+
+    const existing = document.getElementById('openMissedClassBtn');
+    if (existing) {
+        attachMissedBtnClick(existing);
+        if (target.contains(existing)) return;
+        existing.remove();
+    }
+
+    const btn = document.createElement('button');
+    btn.id = 'openMissedClassBtn';
+    btn.type = 'button';
+    btn.style.cssText = 'position:relative; z-index:20; pointer-events:auto; width:100%; margin:10px 0 14px 0; padding:12px 14px; border:none; border-radius:10px; background:linear-gradient(135deg, #ef4444, #dc2626); color:#ffffff; font-size:14px; font-weight:800; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; box-shadow:0 4px 10px rgba(239,68,68,0.28);';
+    btn.innerHTML = '<i class="fas fa-user-times"></i> Missed Classes Checker (তারিখ / বার)';
+    attachMissedBtnClick(btn);
+
+    if (target.id === 'missedClassBtnSlot') {
+        target.appendChild(btn);
+        return;
+    }
+
+    const firstEl = target.firstElementChild;
+    const firstCls = firstEl && typeof firstEl.className === 'string' ? firstEl.className : '';
+    if (firstEl && (/^H[1-6]$/.test(firstEl.tagName) || /header|title/i.test(firstCls))) {
+        firstEl.insertAdjacentElement('afterend', btn);
+    } else {
+        target.insertBefore(btn, target.firstChild);
+    }
+};
+
+window.openMissedClassTracker = function() {
+    let modal = document.getElementById('missedClassesModal');
+    if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'missedClassesModal';
+        modal.style.cssText = 'display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15,23,42,0.72); z-index:999999; align-items:center; justify-content:center; padding:10px; box-sizing:border-box; backdrop-filter:blur(3px);';
+
+        modal.innerHTML = `
+            <div style="background:var(--bg-card, #ffffff); color:var(--text-main, #111827); width:100%; max-width:520px; max-height:90vh; border-radius:18px; border:1px solid var(--border-color, #cbd5e1); box-shadow:0 15px 40px rgba(0,0,0,0.35); display:flex; flex-direction:column; overflow:hidden; font-family:'Poppins', sans-serif;">
+                <div style="display:flex; justify-content:space-between; align-items:center; padding:14px 16px; border-bottom:1px solid var(--border-color, #cbd5e1); background:var(--bg-card, #ffffff);">
+                    <div style="font-size:16px; font-weight:900; color:var(--text-main, #111827); display:flex; align-items:center; gap:8px;">
+                        <i class="fas fa-user-times" style="color:var(--danger, #ef4444);"></i> Missed Classes Checker
+                    </div>
+                    <button type="button" onclick="document.getElementById('missedClassesModal').style.display='none'" style="background:#ef4444; color:#fff; border:none; padding:6px 12px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer;">
+                        <i class="fas fa-times"></i> Close
+                    </button>
+                </div>
+
+                <div style="padding:12px 14px; border-bottom:1px dashed var(--border-color, #cbd5e1); background:var(--bg-body, #f8fafc);">
+                    <div style="display:flex; gap:8px; margin-bottom:12px;">
+                        <button id="missedModeDateBtn" type="button" onclick="window.switchMissedMode('date')" style="flex:1; padding:9px; border-radius:8px; border:1px solid var(--primary, #4f46e5); font-size:12.5px; font-weight:800; cursor:pointer;">
+                            <i class="far fa-calendar-alt"></i> Date Wise (তারিখ)
+                        </button>
+                        <button id="missedModeDayBtn" type="button" onclick="window.switchMissedMode('day')" style="flex:1; padding:9px; border-radius:8px; border:1px solid var(--border-color, #cbd5e1); font-size:12.5px; font-weight:800; cursor:pointer;">
+                            <i class="fas fa-calendar-week"></i> Day Wise (বার)
+                        </button>
+                    </div>
+
+                    <div id="missedDateControls" style="display:flex; gap:8px; align-items:center;">
+                        <input type="date" id="missedDateInput" onchange="window.renderMissedClassResults()" style="flex:1; padding:9px 10px; border-radius:8px; border:1px solid var(--border-color, #cbd5e1); background:var(--bg-card, #ffffff); color:var(--text-main, #111827); font-size:13.5px; font-weight:700; box-sizing:border-box; outline:none;">
+                        <button type="button" onclick="window.openMissedDateInAttendance(document.getElementById('missedDateInput').value)" style="background:var(--primary, #4f46e5); color:#fff; border:none; padding:9px 12px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap;">
+                            <i class="fas fa-external-link-alt"></i> Open
+                        </button>
+                    </div>
+
+                    <div id="missedDayControls" style="display:none; gap:8px;">
+                        <input type="month" id="missedMonthInput" onchange="window.renderMissedClassResults()" style="flex:1; padding:9px 8px; border-radius:8px; border:1px solid var(--border-color, #cbd5e1); background:var(--bg-card, #ffffff); color:var(--text-main, #111827); font-size:13px; font-weight:700; box-sizing:border-box; outline:none;">
+                        <select id="missedWeekdaySelect" onchange="window.renderMissedClassResults()" style="flex:1; padding:9px 8px; border-radius:8px; border:1px solid var(--border-color, #cbd5e1); background:var(--bg-card, #ffffff); color:var(--text-main, #111827); font-size:13px; font-weight:700; box-sizing:border-box; outline:none;">
+                            <option value="All">All Days</option>
+                            <option value="Sunday">Sunday</option>
+                            <option value="Monday">Monday</option>
+                            <option value="Tuesday">Tuesday</option>
+                            <option value="Wednesday">Wednesday</option>
+                            <option value="Thursday">Thursday</option>
+                            <option value="Friday">Friday</option>
+                            <option value="Saturday">Saturday</option>
+                        </select>
+                    </div>
+
+                    <div style="display:flex; gap:6px; margin-top:10px; flex-wrap:wrap;">
+                        <button id="missedFilter_missed" type="button" onclick="window.setMissedFilter('missed')" style="flex:1; min-width:75px; padding:6px 8px; border-radius:20px; border:1px solid var(--border-color, #cbd5e1); font-size:11px; font-weight:800; cursor:pointer;">All Missed</button>
+                        <button id="missedFilter_absent" type="button" onclick="window.setMissedFilter('absent')" style="flex:1; min-width:70px; padding:6px 8px; border-radius:20px; border:1px solid var(--border-color, #cbd5e1); font-size:11px; font-weight:800; cursor:pointer;">Absent (A)</button>
+                        <button id="missedFilter_unmarked" type="button" onclick="window.setMissedFilter('unmarked')" style="flex:1; min-width:75px; padding:6px 8px; border-radius:20px; border:1px solid var(--border-color, #cbd5e1); font-size:11px; font-weight:800; cursor:pointer;">Unmarked</button>
+                        <button id="missedFilter_noteOnly" type="button" onclick="window.setMissedFilter('noteOnly')" style="flex:1; min-width:75px; padding:6px 8px; border-radius:20px; border:1px solid var(--border-color, #cbd5e1); font-size:11px; font-weight:800; cursor:pointer;">Note Only</button>
+                    </div>
+                </div>
+
+                <div id="missedResultsArea" style="padding:12px 14px; overflow-y:auto; flex:1; background:var(--bg-input, #f1f5f9);"></div>
+            </div>
+        `;
+
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) modal.style.display = 'none';
+        });
+
+        document.body.appendChild(modal);
+    }
+
+    const attDateEl = document.getElementById('attendanceDate');
+    const defaultDate = (attDateEl && attDateEl.value) ? attDateEl.value : missedGetLocalTodayYMD();
+    const dateInputEl = document.getElementById('missedDateInput');
+    if (dateInputEl) dateInputEl.value = defaultDate;
+
+    const monthInput = document.getElementById('missedMonthInput');
+    if (monthInput && !monthInput.value) monthInput.value = defaultDate.substring(0, 7);
+
+    modal.style.display = 'flex';
+    window.switchMissedMode(window.missedTrackerState.mode || 'date');
+};
+
+window.switchMissedMode = function(mode) {
+    window.missedTrackerState.mode = mode;
+    const dateBtn = document.getElementById('missedModeDateBtn');
+    const dayBtn = document.getElementById('missedModeDayBtn');
+    const dateCtrl = document.getElementById('missedDateControls');
+    const dayCtrl = document.getElementById('missedDayControls');
+
+    if (dateBtn && dayBtn && dateCtrl && dayCtrl) {
+        if (mode === 'date') {
+            dateBtn.style.background = 'var(--primary, #4f46e5)';
+            dateBtn.style.color = '#fff';
+            dateBtn.style.borderColor = 'var(--primary, #4f46e5)';
+            dayBtn.style.background = 'var(--bg-card, #ffffff)';
+            dayBtn.style.color = 'var(--text-main, #111827)';
+            dayBtn.style.borderColor = 'var(--border-color, #cbd5e1)';
+            dateCtrl.style.display = 'flex';
+            dayCtrl.style.display = 'none';
+        } else {
+            dayBtn.style.background = 'var(--primary, #4f46e5)';
+            dayBtn.style.color = '#fff';
+            dayBtn.style.borderColor = 'var(--primary, #4f46e5)';
+            dateBtn.style.background = 'var(--bg-card, #ffffff)';
+            dateBtn.style.color = 'var(--text-main, #111827)';
+            dateBtn.style.borderColor = 'var(--border-color, #cbd5e1)';
+            dateCtrl.style.display = 'none';
+            dayCtrl.style.display = 'flex';
+        }
+    }
+    window.updateMissedFilterPillsUI();
+    window.renderMissedClassResults();
+};
+
+window.setMissedFilter = function(filter) {
+    window.missedTrackerState.filter = filter;
+    window.updateMissedFilterPillsUI();
+    window.renderMissedClassResults();
+};
+
+window.updateMissedFilterPillsUI = function() {
+    const active = window.missedTrackerState.filter;
+    const colors = {
+        missed: '#ef4444',
+        absent: '#dc2626',
+        unmarked: '#f59e0b',
+        noteOnly: '#0ea5e9'
+    };
+    ['missed', 'absent', 'unmarked', 'noteOnly'].forEach(key => {
+        const el = document.getElementById('missedFilter_' + key);
+        if (!el) return;
+        if (key === active) {
+            el.style.background = colors[key];
+            el.style.color = '#fff';
+            el.style.borderColor = colors[key];
+        } else {
+            el.style.background = 'var(--bg-card, #ffffff)';
+            el.style.color = 'var(--text-main, #111827)';
+            el.style.borderColor = 'var(--border-color, #cbd5e1)';
+        }
+    });
+};
+
+function buildMissedStudentCardHtml(item, dateStr) {
+    const s = item.student;
+    const photoSrc = s.photo || 'https://via.placeholder.com/40?text=S';
+    const timeStr = s.class_time && typeof formatTime12H === 'function' ? formatTime12H(s.class_time) : (s.class_time || '');
+
+    let badgeHtml = '';
+    let borderClr = '#ef4444';
+    if (item.status === 'present') {
+        borderClr = '#10b981';
+        badgeHtml = `<span style="background:#d1fae5; color:#047857; border:1px solid #6ee7b7; padding:2px 7px; border-radius:6px; font-size:10px; font-weight:800;">PRESENT</span>`;
+    } else if (item.status === 'absent') {
+        borderClr = '#dc2626';
+        badgeHtml = `<span style="background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; padding:2px 7px; border-radius:6px; font-size:10px; font-weight:800;">ABSENT</span>`;
+    } else if (item.status === 'unmarked') {
+        borderClr = '#f59e0b';
+        badgeHtml = `<span style="background:#fef3c7; color:#b45309; border:1px solid #fcd34d; padding:2px 7px; border-radius:6px; font-size:10px; font-weight:800;">UNMARKED</span>`;
+    } else if (item.status === 'noteOnly') {
+        borderClr = '#0ea5e9';
+        badgeHtml = `<span style="background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc; padding:2px 7px; border-radius:6px; font-size:10px; font-weight:800;">NOTE ONLY</span>`;
+    }
+
+    const extraTag = !item.isScheduled
+        ? `<span style="font-size:10px; color:var(--text-muted, #64748b); margin-left:4px;">(Extra Day)</span>`
+        : '';
+
+    const noteLine = item.note
+        ? `<div style="font-size:11px; color:var(--text-muted, #64748b); margin-top:4px; background:var(--bg-body, #f8fafc); padding:4px 7px; border-radius:6px; border:1px dashed var(--border-color, #cbd5e1); word-break:break-word;">📝 ${missedEscHtml(item.note)}</div>`
+        : '';
+
+    const msgStatus = (item.status === 'present' || item.status === 'noteOnly') ? item.status : 'missed';
+    const hasPhone = (s.phone && String(s.phone).trim() !== '') || (s.altPhone && String(s.altPhone).trim() !== '');
+    const contactBtns = hasPhone ? `
+        <div style="display:flex; gap:6px; margin-top:8px;">
+            <button type="button" onclick="window.callStudentFromMissed(${s.id})" style="flex:1; background:#059669; color:#fff; border:none; padding:6px 0; border-radius:6px; font-size:12px; font-weight:700; cursor:pointer;"><i class="fas fa-phone-alt"></i> Call</button>
+            <button type="button" onclick="window.sendMissedClassMsg('wa', ${s.id}, '${dateStr}', '${msgStatus}')" style="flex:1; background:#25D366; color:#fff; border:none; padding:6px 0; border-radius:6px; font-size:12px; font-weight:700; cursor:pointer;"><i class="fab fa-whatsapp"></i> WA</button>
+            <button type="button" onclick="window.sendMissedClassMsg('sms', ${s.id}, '${dateStr}', '${msgStatus}')" style="flex:1; background:#0ea5e9; color:#fff; border:none; padding:6px 0; border-radius:6px; font-size:12px; font-weight:700; cursor:pointer;"><i class="fas fa-sms"></i> SMS</button>
+        </div>
+    ` : `<div style="font-size:10.5px; color:var(--danger, #ef4444); margin-top:5px;">No phone number saved</div>`;
+
+    return `
+        <div style="background:var(--bg-card, #ffffff); border:1px solid var(--border-color, #cbd5e1); border-left:4px solid ${borderClr}; border-radius:10px; padding:10px; margin-bottom:8px; box-shadow:0 2px 4px rgba(0,0,0,0.03);">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+                <div onclick="window.openStudentFromMissedModal(${s.id})" style="display:flex; align-items:center; gap:9px; cursor:pointer; flex:1; min-width:0;">
+                    <img src="${missedEscHtml(photoSrc)}" style="width:38px; height:38px; border-radius:50%; object-fit:cover; border:1px solid var(--border-color, #cbd5e1); flex-shrink:0;">
+                    <div style="min-width:0;">
+                        <div style="font-weight:800; font-size:13.5px; color:var(--text-main, #111827); line-height:1.25; word-break:break-word;">${missedEscHtml(s.name)}${extraTag}</div>
+                        <div style="font-size:11px; color:var(--text-muted, #64748b); margin-top:2px;">${missedEscHtml(s.class || 'Music')}${timeStr ? ` • <i class="far fa-clock"></i> ${missedEscHtml(timeStr)}` : ''}</div>
+                    </div>
+                </div>
+                <div style="flex-shrink:0;">${badgeHtml}</div>
+            </div>
+            ${noteLine}
+            ${contactBtns}
+        </div>
+    `;
+}
+
+window.renderMissedClassResults = function() {
+    const area = document.getElementById('missedResultsArea');
+    if (!area) return;
+
+    const { mode, filter } = window.missedTrackerState;
+
+    if (mode === 'date') {
+        const dateEl = document.getElementById('missedDateInput');
+        const dateStr = dateEl ? dateEl.value : '';
+        if (!dateStr) {
+            area.innerHTML = `<div style="text-align:center; padding:25px; color:var(--text-muted, #64748b); font-size:13px;">Please select a date.</div>`;
+            return;
+        }
+
+        const data = getMissedDataForDate(dateStr);
+        const list = data[filter] || [];
+
+        let html = `
+            <div style="background:var(--bg-card, #ffffff); border:1px solid var(--border-color, #cbd5e1); border-radius:12px; padding:12px; margin-bottom:12px;">
+                <div style="text-align:center; font-size:14px; font-weight:800; color:var(--primary, #4f46e5); margin-bottom:10px;">
+                    <i class="far fa-calendar-check"></i> ${missedFormatDateIN(dateStr)} (${data.dayName})
+                </div>
+                <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; text-align:center;">
+                    <div onclick="window.openMissedStatPopup('${dateStr}', 'scheduled')" title="View Scheduled Students" style="cursor:pointer; background:var(--bg-input, #f1f5f9); padding:7px 4px; border-radius:8px; border:1px solid var(--border-color, #cbd5e1);">
+                        <div style="font-size:9px; font-weight:700; color:var(--text-muted, #64748b);">SCHEDULED</div>
+                        <div style="font-size:15px; font-weight:900; color:var(--text-main, #111827);">${data.scheduledTotal}</div>
+                    </div>
+                    <div onclick="window.openMissedStatPopup('${dateStr}', 'present')" title="View Present Students" style="cursor:pointer; background:rgba(16,185,129,0.1); padding:7px 4px; border-radius:8px; border:1px solid rgba(16,185,129,0.3);">
+                        <div style="font-size:9px; font-weight:700; color:var(--success, #10b981);">PRESENT</div>
+                        <div style="font-size:15px; font-weight:900; color:var(--success, #10b981);">${data.present.length}</div>
+                    </div>
+                    <div onclick="window.openMissedStatPopup('${dateStr}', 'absent')" title="View Absent Students" style="cursor:pointer; background:rgba(239,68,68,0.1); padding:7px 4px; border-radius:8px; border:1px solid rgba(239,68,68,0.3);">
+                        <div style="font-size:9px; font-weight:700; color:var(--danger, #ef4444);">ABSENT</div>
+                        <div style="font-size:15px; font-weight:900; color:var(--danger, #ef4444);">${data.absent.length}</div>
+                    </div>
+                    <div onclick="window.openMissedStatPopup('${dateStr}', 'unmarked')" title="View Unmarked Students" style="cursor:pointer; background:rgba(245,158,11,0.12); padding:7px 4px; border-radius:8px; border:1px solid rgba(245,158,11,0.35);">
+                        <div style="font-size:9px; font-weight:700; color:#d97706;">UNMARKED</div>
+                        <div style="font-size:15px; font-weight:900; color:#d97706;">${data.unmarked.length}</div>
+                    </div>
+                </div>
+                ${data.noteOnly.length > 0 ? `<div onclick="window.openMissedStatPopup('${dateStr}', 'noteOnly')" style="cursor:pointer; text-align:center; font-size:11px; color:#0284c7; font-weight:700; margin-top:8px; text-decoration:underline;">📝 ${data.noteOnly.length} student(s) have Class Note only (No P/A)</div>` : ''}
+            </div>
+        `;
+
+        if (!data.hasAnyRecord && data.scheduledTotal > 0) {
+            html += `<div style="background:#fef3c7; color:#92400e; border:1px dashed #f59e0b; padding:10px; border-radius:10px; font-size:12px; font-weight:700; text-align:center; margin-bottom:10px;">
+                ⚠️ এই তারিখে কোনো Present / Absent / Note এন্ট্রি পাওয়া যায়নি (ছুটি বা ক্লাস বন্ধ থাকতে পারে)।
+            </div>`;
+        }
+
+        if (list.length === 0) {
+            html += `<div style="text-align:center; padding:24px 12px; background:var(--bg-card, #ffffff); border-radius:12px; border:1px dashed var(--border-color, #cbd5e1); color:var(--success, #10b981); font-size:13px; font-weight:700;">
+                ✅ এই ফিল্টারে কোনো স্টুডেন্ট পাওয়া যায়নি।
+            </div>`;
+        } else {
+            list.forEach(item => { html += buildMissedStudentCardHtml(item, dateStr); });
+        }
+
+        area.innerHTML = html;
+        return;
+    }
+
+    const monthEl = document.getElementById('missedMonthInput');
+    const weekdayEl = document.getElementById('missedWeekdaySelect');
+    const monthStr = monthEl ? monthEl.value : '';
+    const weekdayFilter = weekdayEl ? weekdayEl.value : 'All';
+    if (!monthStr) {
+        area.innerHTML = `<div style="text-align:center; padding:25px; color:var(--text-muted, #64748b); font-size:13px;">Please select a month.</div>`;
+        return;
+    }
+
+    const [year, month] = monthStr.split('-').map(Number);
+    const daysInMonth = new Date(year, month, 0).getDate();
+    const todayEnd = new Date();
+    todayEnd.setHours(23, 59, 59, 999);
+
+    let totalDatesShown = 0;
+    let totalAbsent = 0;
+    let totalUnmarked = 0;
+    let totalNoteOnly = 0;
+    const studentMissCounts = {};
+    let blocksHtml = '';
+
+    for (let d = daysInMonth; d >= 1; d--) {
+        const dt = new Date(year, month - 1, d);
+        if (dt > todayEnd) continue;
+
+        const dayName = window.MISSED_WEEKDAYS[dt.getDay()];
+        if (weekdayFilter !== 'All' && dayName !== weekdayFilter) continue;
+
+        const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const data = getMissedDataForDate(dateStr);
+
+        if (data.scheduledTotal === 0 && !data.hasAnyRecord) continue;
+
+        totalDatesShown++;
+        totalAbsent += data.absent.length;
+        totalUnmarked += data.unmarked.length;
+        totalNoteOnly += data.noteOnly.length;
+
+        data.missed.forEach(item => {
+            const key = String(item.student.id);
+            if (!studentMissCounts[key]) {
+                studentMissCounts[key] = { name: item.student.name, id: item.student.id, count: 0 };
+            }
+            studentMissCounts[key].count++;
+        });
+
+        const list = data[filter] || [];
+        if (list.length === 0 && data.hasAnyRecord) continue;
+
+        let dateCardsHtml = '';
+        if (!data.hasAnyRecord) {
+            dateCardsHtml += `<div style="background:#fef3c7; color:#92400e; border:1px dashed #f59e0b; padding:7px 10px; border-radius:8px; font-size:11px; font-weight:700; margin-bottom:8px; text-align:center;">⚠️ কোনো ক্লাস রেকর্ড নেই (ছুটি / বন্ধ থাকতে পারে)</div>`;
+        }
+        list.forEach(item => { dateCardsHtml += buildMissedStudentCardHtml(item, dateStr); });
+
+        blocksHtml += `
+            <div style="background:var(--bg-body, #f8fafc); border:1px solid var(--border-color, #cbd5e1); border-radius:12px; padding:10px; margin-bottom:12px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:8px; padding-bottom:6px; border-bottom:1px dashed var(--border-color, #cbd5e1);">
+                    <div>
+                        <div style="font-size:13.5px; font-weight:900; color:var(--text-main, #111827);">${missedFormatDateIN(dateStr)} <span style="color:var(--primary, #4f46e5);">(${dayName})</span></div>
+                        <div style="font-size:10.5px; font-weight:700; color:var(--text-muted, #64748b); margin-top:2px;">
+                            <span style="color:var(--success, #10b981);">${data.present.length} P</span> • 
+                            <span style="color:var(--danger, #ef4444);">${data.absent.length} A</span> • 
+                            <span style="color:#d97706;">${data.unmarked.length} Unmarked</span>
+                            ${data.noteOnly.length > 0 ? ` • <span style="color:#0284c7;">${data.noteOnly.length} Note</span>` : ''}
+                        </div>
+                    </div>
+                    <button type="button" onclick="window.openMissedDateInAttendance('${dateStr}')" style="background:var(--primary, #4f46e5); color:#fff; border:none; padding:5px 10px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;">Open</button>
+                </div>
+                ${dateCardsHtml}
+            </div>
+        `;
+    }
+
+    const topMissed = Object.values(studentMissCounts).sort((a, b) => b.count - a.count).slice(0, 6);
+    let topMissedHtml = '';
+    if (topMissed.length > 0) {
+        topMissedHtml = `
+            <div style="background:var(--bg-card, #ffffff); border:1px solid var(--border-color, #cbd5e1); border-radius:10px; padding:10px; margin-bottom:12px;">
+                <div style="font-size:11px; font-weight:800; color:var(--danger, #ef4444); margin-bottom:6px;"><i class="fas fa-chart-bar"></i> Most Missed Students (${weekdayFilter === 'All' ? 'All Days' : weekdayFilter}):</div>
+                <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                    ${topMissed.map(st => `<span onclick="window.openStudentFromMissedModal(${st.id})" style="cursor:pointer; background:rgba(239,68,68,0.1); color:var(--danger, #ef4444); border:1px solid rgba(239,68,68,0.3); padding:3px 9px; border-radius:14px; font-size:11px; font-weight:800;">${missedEscHtml(st.name)} (${st.count})</span>`).join('')}
+                </div>
+            </div>
+        `;
+    }
+
+    const summaryBar = `
+        <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; text-align:center; margin-bottom:10px;">
+            <div style="background:var(--bg-card, #ffffff); padding:7px 4px; border-radius:8px; border:1px solid var(--border-color, #cbd5e1);">
+                <div style="font-size:9px; font-weight:700; color:var(--text-muted, #64748b);">DATES</div>
+                <div style="font-size:15px; font-weight:900; color:var(--primary, #4f46e5);">${totalDatesShown}</div>
+            </div>
+            <div style="background:var(--bg-card, #ffffff); padding:7px 4px; border-radius:8px; border:1px solid rgba(239,68,68,0.3);">
+                <div style="font-size:9px; font-weight:700; color:var(--danger, #ef4444);">ABSENT</div>
+                <div style="font-size:15px; font-weight:900; color:var(--danger, #ef4444);">${totalAbsent}</div>
+            </div>
+            <div style="background:var(--bg-card, #ffffff); padding:7px 4px; border-radius:8px; border:1px solid rgba(245,158,11,0.35);">
+                <div style="font-size:9px; font-weight:700; color:#d97706;">UNMARKED</div>
+                <div style="font-size:15px; font-weight:900; color:#d97706;">${totalUnmarked}</div>
+            </div>
+            <div style="background:var(--bg-card, #ffffff); padding:7px 4px; border-radius:8px; border:1px solid rgba(14,165,233,0.35);">
+                <div style="font-size:9px; font-weight:700; color:#0284c7;">NOTE ONLY</div>
+                <div style="font-size:15px; font-weight:900; color:#0284c7;">${totalNoteOnly}</div>
+            </div>
+        </div>
+    `;
+
+    area.innerHTML = summaryBar + topMissedHtml + (blocksHtml || `<div style="text-align:center; padding:24px 12px; background:var(--bg-card, #ffffff); border-radius:12px; border:1px dashed var(--border-color, #cbd5e1); color:var(--success, #10b981); font-size:13px; font-weight:700;">✅ এই মাসে / বারে কোনো মিসড ক্লাস পাওয়া যায়নি।</div>`);
+};
+
+window.openMissedDateInAttendance = function(dateStr) {
+    if (!dateStr) return;
+    const statModal = document.getElementById('missedStatListModal');
+    if (statModal) statModal.style.display = 'none';
+    const modal = document.getElementById('missedClassesModal');
+    if (modal) modal.style.display = 'none';
+
+    const attTabEl = document.getElementById('attendance');
+    const isHidden = attTabEl && (
+        getComputedStyle(attTabEl).display === 'none' ||
+        (attTabEl.classList.contains('tab-content') && !attTabEl.classList.contains('active'))
+    );
+    if (isHidden) {
+        const navBtn = Array.from(document.querySelectorAll('button, a, li, div.nav-item, div.tab-btn')).find(el => {
+            const oc = el.getAttribute('onclick') || '';
+            const dt = el.getAttribute('data-tab') || '';
+            return dt === 'attendance' ||
+                   /(openTab|switchTab|showTab|changeTab|openPage|showSection|navigate)\s*\([^)]*['"]attendance['"]/i.test(oc);
+        });
+        if (navBtn) {
+            navBtn.click();
+        } else if (attTabEl) {
+            attTabEl.style.display = 'block';
+        }
+    }
+
+    setTimeout(() => {
+        const attDateInput = document.getElementById('attendanceDate');
+        if (attDateInput) {
+            attDateInput.value = dateStr;
+            if (typeof renderAttendance === 'function') renderAttendance();
+            attDateInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    }, 120);
+};
+
+window.openStudentFromMissedModal = function(studentId) {
+    if (typeof showStudentDetails === 'function') {
+        showStudentDetails(Number(studentId));
+        setTimeout(() => {
+            const profileModal = document.getElementById('studentDetailsModal');
+            if (profileModal) profileModal.style.zIndex = '1000001';
+        }, 50);
+    }
+};
+
+window.callStudentFromMissed = function(studentId) {
+    const fn = typeof window.callStudent === 'function'
+        ? window.callStudent
+        : (typeof callStudent === 'function' ? callStudent : null);
+    if (fn) {
+        fn(studentId);
+        setTimeout(() => {
+            const swalC = (typeof Swal !== 'undefined' && Swal.getContainer) ? Swal.getContainer() : null;
+            if (swalC) swalC.style.zIndex = '1000005';
+        }, 20);
+    }
+};
+
+window.openMissedStatPopup = function(dateStr, type) {
+    if (!dateStr) return;
+    const data = getMissedDataForDate(dateStr);
+
+    const statusOrder = { present: 1, noteOnly: 2, absent: 3, unmarked: 4 };
+    const config = {
+        scheduled: {
+            title: 'Scheduled Students',
+            color: 'var(--primary, #4f46e5)',
+            icon: 'fa-users',
+            list: [...(data.scheduled || [])].sort((a, b) => (statusOrder[a.status] || 9) - (statusOrder[b.status] || 9))
+        },
+        present: {
+            title: 'Present Students',
+            color: 'var(--success, #10b981)',
+            icon: 'fa-user-check',
+            list: data.present || []
+        },
+        absent: {
+            title: 'Absent Students',
+            color: 'var(--danger, #ef4444)',
+            icon: 'fa-user-times',
+            list: data.absent || []
+        },
+        unmarked: {
+            title: 'Unmarked Students',
+            color: '#d97706',
+            icon: 'fa-user-clock',
+            list: data.unmarked || []
+        },
+        noteOnly: {
+            title: 'Note Only Students',
+            color: '#0ea5e9',
+            icon: 'fa-sticky-note',
+            list: data.noteOnly || []
+        }
+    };
+
+    const selected = config[type];
+    if (!selected) return;
+
+    let modal = document.getElementById('missedStatListModal');
+    if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'missedStatListModal';
+        modal.style.cssText = 'display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15,23,42,0.78); z-index:1000000; align-items:center; justify-content:center; padding:12px; box-sizing:border-box; backdrop-filter:blur(3px);';
+
+        modal.innerHTML = `
+            <div style="background:var(--bg-card, #ffffff); color:var(--text-main, #111827); width:100%; max-width:480px; max-height:85vh; border-radius:16px; border:1px solid var(--border-color, #cbd5e1); box-shadow:0 18px 45px rgba(0,0,0,0.4); display:flex; flex-direction:column; overflow:hidden; font-family:'Poppins', sans-serif;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:13px 15px; border-bottom:1px solid var(--border-color, #cbd5e1); background:var(--bg-card, #ffffff);">
+                    <div id="missedStatModalTitle" style="font-size:15px; font-weight:900; display:flex; align-items:center; gap:7px; min-width:0;"></div>
+                    <button type="button" onclick="document.getElementById('missedStatListModal').style.display='none'" style="background:#ef4444; color:#fff; border:none; padding:6px 12px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer; flex-shrink:0;">
+                        <i class="fas fa-times"></i> Close
+                    </button>
+                </div>
+                <div id="missedStatModalSub" style="padding:8px 15px; font-size:11.5px; font-weight:700; color:var(--text-muted, #64748b); background:var(--bg-body, #f8fafc); border-bottom:1px dashed var(--border-color, #cbd5e1); text-align:center;"></div>
+                <div id="missedStatModalBody" style="padding:12px 14px; overflow-y:auto; flex:1; background:var(--bg-input, #f1f5f9);"></div>
+            </div>
+        `;
+
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) modal.style.display = 'none';
+        });
+
+        document.body.appendChild(modal);
+    }
+
+    const titleEl = document.getElementById('missedStatModalTitle');
+    const subEl = document.getElementById('missedStatModalSub');
+    const bodyEl = document.getElementById('missedStatModalBody');
+
+    titleEl.innerHTML = `<i class="fas ${selected.icon}" style="color:${selected.color};"></i> <span style="color:${selected.color};">${selected.title} (${selected.list.length})</span>`;
+    subEl.innerHTML = `<i class="far fa-calendar-alt"></i> ${missedFormatDateIN(dateStr)} (${data.dayName})`;
+
+    if (selected.list.length === 0) {
+        bodyEl.innerHTML = `<div style="text-align:center; padding:26px 12px; background:var(--bg-card, #ffffff); border-radius:12px; border:1px dashed var(--border-color, #cbd5e1); color:var(--text-muted, #64748b); font-size:13px; font-weight:700;">এই তালিকায় কোনো স্টুডেন্ট নেই।</div>`;
+    } else {
+        bodyEl.innerHTML = selected.list.map(item => buildMissedStudentCardHtml(item, dateStr)).join('');
+    }
+
+    modal.style.display = 'flex';
+};
+
+window.sendMissedClassMsg = function(type, studentId, dateStr, msgStatus = 'missed') {
+    const studentList = (typeof students !== 'undefined' && Array.isArray(students)) ? students : [];
+    const student = studentList.find(s => String(s.id) === String(studentId));
+    if (!student) return;
+    const dt = missedParseLocalYMD(dateStr);
+    const formattedDate = missedFormatDateIN(dateStr);
+    const dayName = dt ? window.MISSED_WEEKDAYS[dt.getDay()] : '';
+    const instName = typeof INSTITUTE_NAME !== 'undefined' ? INSTITUTE_NAME : 'Music Classes';
+    const myName = typeof MY_NAME !== 'undefined' ? MY_NAME : 'Srikanta Banerjee';
+    const subj = student.class || 'Music';
+
+    let msgBody = '';
+    if (msgStatus === 'present') {
+        msgBody = `Hello ${student.name},\n\nThank you for attending your ${subj} class on ${dayName} (${formattedDate}).\n\nRegards,\n${myName}\n(${instName})`;
+    } else if (msgStatus === 'noteOnly') {
+        const rawEntry = (typeof attendance !== 'undefined' && attendance && attendance[dateStr]) ? attendance[dateStr][studentId] : null;
+        const entryNote = (rawEntry && typeof rawEntry === 'object' && rawEntry.note) ? String(rawEntry.note).trim() : '';
+        msgBody = `Hello ${student.name},\n\nRegarding your ${subj} class on ${dayName} (${formattedDate}):\n${entryNote ? entryNote + '\n\n' : '\n'}Regards,\n${myName}\n(${instName})`;
+    } else {
+        msgBody = `Hello ${student.name},\n\nWe noticed you missed your ${subj} class on ${dayName} (${formattedDate}). Please let us know if everything is alright and when you will attend your next class.\n\nRegards,\n${myName}\n(${instName})`;
+    }
+
+    if (typeof window.choosePhoneAndSend === 'function') {
+        window.choosePhoneAndSend(student, type, msgBody);
+        setTimeout(() => {
+            const swalC = (typeof Swal !== 'undefined' && Swal.getContainer) ? Swal.getContainer() : null;
+            if (swalC) swalC.style.zIndex = '1000005';
+        }, 20);
+    } else {
+        const phone = student.phone || student.altPhone || '';
+        if (!phone) {
+            if (typeof Swal !== 'undefined') Swal.fire('Error', 'Phone number not found!', 'error');
+            else alert('Phone number not found!');
+            return;
+        }
+        let cleanPhone = String(phone).replace(/[^0-9]/g, '');
+        if (type === 'wa') {
+            if (cleanPhone.length === 10) cleanPhone = '91' + cleanPhone;
+            window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(msgBody)}`, '_blank');
+        } else {
+            window.open(`sms:${phone}?body=${encodeURIComponent(msgBody)}`, '_self');
+        }
+    }
+};
+
+if (!window.__missedBtnTimerInit) {
+    window.__missedBtnTimerInit = true;
+    const scheduleInject = () => {
+        setTimeout(window.injectMissedClassButton, 300);
+        setTimeout(window.injectMissedClassButton, 1000);
+        setTimeout(window.injectMissedClassButton, 2200);
+    };
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', scheduleInject);
+    } else {
+        scheduleInject();
+    }
+}
