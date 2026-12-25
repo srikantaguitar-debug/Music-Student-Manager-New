@@ -562,6 +562,8 @@ window.showStudentProducts = function() {
         html: html,
         showConfirmButton: false,
         showCloseButton: true,
+        allowOutsideClick: false,
+        allowEscapeKey: false,
         background: 'var(--bg-input)',
         width: '95%',
         padding: '12px'
@@ -1653,6 +1655,8 @@ window.showHelpOptions = function() {
                 text: 'How would you like to connect?',
                 showConfirmButton: false,
                 showCloseButton: true,
+                allowOutsideClick: false,
+        allowEscapeKey: false,
                 html: `
                     <div style="display:flex; flex-direction:column; gap:10px; margin-top:15px;">
                         <a href="tel:7001471235" style="background:#3b82f6; color:white; padding:12px; border-radius:8px; text-decoration:none; font-weight:bold; font-size:15px;">
@@ -1780,11 +1784,21 @@ window.loadTheme = function() {
             }
         };
 
+window.getTodaySaleDateStr = function() {
+    const d = new Date();
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+};
+
 async function initApp() { 
     await window.fetchPracticeLogs();
     await window.fetchSalesData();
     const now = new Date();
             document.getElementById('attendanceDate').valueAsDate = now;
+            const saleDateInput = document.getElementById('saleDate');
+            if (saleDateInput) saleDateInput.value = window.getTodaySaleDateStr();
             document.getElementById('attendanceTime').value = now.toLocaleTimeString('en-GB', {hour: '2-digit', minute:'2-digit'});
             
 // বর্তমান মাস 
@@ -2985,6 +2999,10 @@ function openTab(tabName) {
         document.getElementById('signatureStatus').style.display = 'none';
     }
 if(tabName === 'sales') {
+        const saleDateInput = document.getElementById('saleDate');
+        if (saleDateInput && !saleDateInput.value) {
+            saleDateInput.value = window.getTodaySaleDateStr();
+        }
         window.renderSalesUI(); // 🟢 এখানে UI কথাটি যুক্ত করতে হবে
     }
     if(tabName === 'attendance') {
@@ -6488,10 +6506,10 @@ let currentAdvanceCount = 0;
         Swal.fire({ 
             title: 'Payment Saved!', 
             html: `<p style="font-size:14px; margin-bottom:15px;">Payment of ₹${amount} recorded successfully.</p>
-                   <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
-                       <button class="btn-like btn-receipt" onclick="generatePaymentReceipt(${studentId}, '${joinedMonths}')"><i class="fas fa-file-pdf"></i> Receipt</button>
-                       <button class="btn-like btn-whatsapp" onclick="sendMsg('wa', ${studentId}, '${joinedMonths}', ${amount}, false)"><i class="fab fa-whatsapp"></i> WhatsApp</button>
-                       <button class="btn-like btn-sms" onclick="sendMsg('sms', ${studentId}, '${joinedMonths}', ${amount}, false)"><i class="fas fa-sms"></i> SMS</button>
+                   <div style="display:flex; gap:6px; justify-content:center; align-items:center; flex-wrap:nowrap;">
+                       <button class="btn-like btn-receipt" style="padding:10px 6px; flex:1; white-space:nowrap; font-size:12.5px; display:inline-flex; align-items:center; justify-content:center; gap:4px;" onclick="generatePaymentReceipt(${studentId}, '${joinedMonths}')"><i class="fas fa-file-pdf"></i> Receipt</button>
+                       <button class="btn-like btn-whatsapp" style="padding:10px 8px; flex:1.35; white-space:nowrap; font-size:12.5px; display:inline-flex; align-items:center; justify-content:center; gap:4px;" onclick="sendMsg('wa', ${studentId}, '${joinedMonths}', ${amount}, false)"><i class="fab fa-whatsapp"></i> WhatsApp</button>
+                       <button class="btn-like btn-sms" style="padding:10px 6px; flex:0.85; white-space:nowrap; font-size:12.5px; display:inline-flex; align-items:center; justify-content:center; gap:4px;" onclick="sendMsg('sms', ${studentId}, '${joinedMonths}', ${amount}, false)"><i class="fas fa-sms"></i> SMS</button>
                    </div>
                    <p style="font-size:11px; color:var(--text-muted); margin-top:12px;">* Click Receipt to generate PDF & share directly to WhatsApp.</p>`, 
             icon: 'success',
@@ -9165,6 +9183,8 @@ window.showStudentPortalQR = function(studentId) {
         `,
         showCloseButton: true,
         showConfirmButton: true,
+        allowOutsideClick: false,
+        allowEscapeKey: false,
         confirmButtonText: 'Close',
         confirmButtonColor: '#ef4444' // 🟢 Fixed Syntax Error Here
     });
@@ -9758,6 +9778,7 @@ window.renderSalesUI = function() {
                 </td>
             </tr>`;
     });
+    if (typeof window.updateOldDuesBanner === 'function') window.updateOldDuesBanner();
 };
 
 // 🟢 NEW: Call Button Logic
@@ -10135,7 +10156,8 @@ window.removeFromCart = function(index) {
 };
 
 window.processSale = function() {
-    const paymentMode = document.getElementById('salePaymentMode').value;
+    let paymentMode = document.getElementById('salePaymentMode').value;
+    const selectedSaleDate = document.getElementById('saleDate')?.value || window.getTodaySaleDateStr();
 const txnNote = document.getElementById('saleTxnNote').value.trim();
     const sIdInput = document.getElementById('saleStudentId');
     const sId = sIdInput ? sIdInput.value : '';
@@ -10160,7 +10182,8 @@ const txnNote = document.getElementById('saleTxnNote').value.trim();
     const finalItemName = combinedNamesArray.join(', '); 
     const finalPriceAfterDiscount = cartTotal - discountAmount; 
     const due = finalPriceAfterDiscount - paid;
-    const currentDateStr = new Date().toISOString().split('T')[0];
+    if (paid <= 0) paymentMode = '';
+    const currentDateStr = selectedSaleDate;
     
     let finalStudentId, finalStudentName;
     let isGuest = false;
@@ -10273,10 +10296,7 @@ if (stockUpdated) {
     window.renderStockTable(); 
     window.renderInventoryDropdown();
 }
-        Swal.fire({toast: true, position: 'top-end', icon: 'success', title: 'Sale Completed!', showConfirmButton: false, timer: 1500});
-        
-        const pdfStudentData = isGuest ? { name: finalStudentName, phone: guestPhone, class: 'Guest Customer' } : students.find(s => s.id == finalStudentId);
-        setTimeout(() => window.generateSalePDF(saleRecord, pdfStudentData), 500);
+        setTimeout(() => window.showSaleCheckoutPopup(newSaleId), 150);
     }
     window.renderSalesUI(); window.cancelSaleEdit(); window.syncSalesToFirebase();
 };
@@ -10286,6 +10306,12 @@ window.cancelSaleEdit = function() {
     if(dynamicDiv) dynamicDiv.remove();
     const amtParent = document.getElementById('amountPaid').parentNode;
     if(amtParent) amtParent.style.display = 'flex';
+    const sd = document.getElementById('saleDate');
+    const txnInput = document.getElementById('saleTxnNote');
+    if (txnInput) txnInput.value = '';
+    const modeInput = document.getElementById('salePaymentMode');
+    if (modeInput) modeInput.value = 'Cash';
+if (sd) sd.value = window.getTodaySaleDateStr();
     const modeParent = document.getElementById('salePaymentMode')?.parentNode;
     const noteParent = document.getElementById('saleTxnNote')?.parentNode;
     if(modeParent) modeParent.style.display = 'block';
@@ -10314,6 +10340,8 @@ window.editSaleRecord = function(saleId) {
     const sale = salesDataArray.find(s => String(s.id) === String(saleId));
     if(!sale) return;
     
+    const sd = document.getElementById('saleDate');
+if (sd) sd.value = sale.date ? String(sale.date).split('T')[0] : window.getTodaySaleDateStr();
     const sIdInput = document.getElementById('saleStudentId');
     const nameEl = document.getElementById('saleSelectedName');
     const imgEl = document.getElementById('saleSelectedPhoto');
@@ -10368,7 +10396,8 @@ window.editSaleRecord = function(saleId) {
 };
 
 window.generateSalePDF = async function(sale, student) {
-    Swal.fire({ title: 'Generating Receipt...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); } });
+    Swal.fire({ title: 'Generating Receipt...', allowOutsideClick: false,
+allowEscapeKey: false, didOpen: () => { Swal.showLoading(); } });
     const { jsPDF } = window.jspdf;
     
     let estLines = 0;
@@ -10440,12 +10469,18 @@ window.generateSalePDF = async function(sale, student) {
     doc.setTextColor(0, 128, 0); 
     doc.text(`Total Paid:`, 45, y); doc.text(`Rs. ${sale.paid}/-`, 75, y); doc.setTextColor(0); y += 6;
 
-    // 🟢 NEW: PDF এ Payment Mode & Note অ্যাড করা হচ্ছে
+    // 🟢 NEW: PDF এ Payment Mode & Note (Full Due অর্থাৎ ₹0 Paid হলে দেখাবে না)
     doc.setFontSize(8.5);
-    let payModeText = (sale.paymentHistory && sale.paymentHistory.length > 0)
-        ? [...new Set(sale.paymentHistory.map(h => h.mode || 'Cash'))].join(', ')
-        : (sale.paid > 0 ? (sale.paymentMode || 'Cash') : 'Unpaid');
-    doc.text(`Pay Mode:`, 45, y); doc.text(payModeText, 75, y); y += 5;
+    const paidAmt = Number(sale.paid || 0);
+    let payModeText = '';
+    if (paidAmt > 0) {
+        payModeText = (sale.paymentHistory && sale.paymentHistory.length > 0)
+            ? [...new Set(sale.paymentHistory.filter(h => Number(h.amount || 0) > 0).map(h => h.mode || 'Cash'))].join(', ')
+            : (sale.paymentMode || 'Cash');
+    }
+    if (paidAmt > 0 && payModeText) {
+        doc.text(`Pay Mode:`, 45, y); doc.text(payModeText, 75, y); y += 5;
+    }
 
     // 🟢 Updated: Txn / Note with word wrap
     if(sale.txnNote) {
@@ -10512,7 +10547,7 @@ window.generateSalePDF = async function(sale, student) {
     }
     
     // 🟢 WA Template for PDF Popup Button Support
-    let payModeMsgWA = `\n*Payment Mode:* ${payModeText}`;
+    let payModeMsgWA = (paidAmt > 0 && payModeText) ? `\n*Payment Mode:* ${payModeText}` : '';
     let noteMsgWA = sale.txnNote ? `\n*Txn/Note:* ${sale.txnNote}` : '';
 
     window.tempSaleMsg = `Hello ${student.name},\nHere is your Money Receipt for:\n${itemsNamesWA}\n\n*Total Bill:* ₹${origP}${discMsg}\n*Final Payable:* ₹${sale.price}\n*Total Paid:* ₹${sale.paid}${payModeMsgWA}${noteMsgWA}${historyText}${dueMsg}\n\nThank You!`;
@@ -10578,11 +10613,15 @@ window.sendSaleWhatsApp = async function(saleId) {
         itemsNamesWA = `*${sale.item}* = ₹${sale.originalPrice || sale.price}`;
     }
     
-    // 🟢 NEW: Payment Mode & Note 
-    let actualPayMode = (sale.paymentHistory && sale.paymentHistory.length > 0)
-        ? [...new Set(sale.paymentHistory.map(h => h.mode || 'Cash'))].join(', ')
-        : (sale.paid > 0 ? (sale.paymentMode || 'Cash') : 'Unpaid');
-    let payModeMsg = `\n*Payment Mode:* ${actualPayMode}`;
+    // 🟢 NEW: Payment Mode & Note (Full Due অর্থাৎ ₹0 Paid হলে দেখাবে না)
+    const paidAmt = Number(sale.paid || 0);
+    let actualPayMode = '';
+    if (paidAmt > 0) {
+        actualPayMode = (sale.paymentHistory && sale.paymentHistory.length > 0)
+            ? [...new Set(sale.paymentHistory.filter(h => Number(h.amount || 0) > 0).map(h => h.mode || 'Cash'))].join(', ')
+            : (sale.paymentMode || 'Cash');
+    }
+    let payModeMsg = (paidAmt > 0 && actualPayMode) ? `\n*Payment Mode:* ${actualPayMode}` : '';
     let noteMsg = sale.txnNote ? `\n*Txn/Note:* ${sale.txnNote}` : '';
 
     const instName = typeof INSTITUTE_NAME !== 'undefined' ? INSTITUTE_NAME : 'Music Classes';
@@ -10628,11 +10667,15 @@ window.sendSaleSMS = async function(saleId) {
         itemsNamesSMS = `${sale.item} = Rs.${sale.originalPrice || sale.price}`;
     }
     
-    // 🟢 NEW: Payment Mode & Note
-    let actualPayMode = (sale.paymentHistory && sale.paymentHistory.length > 0)
-        ? [...new Set(sale.paymentHistory.map(h => h.mode || 'Cash'))].join(', ')
-        : (sale.paid > 0 ? (sale.paymentMode || 'Cash') : 'Unpaid');
-    let payModeMsg = `\nPayment Mode: ${actualPayMode}`;
+    // 🟢 NEW: Payment Mode & Note (Full Due অর্থাৎ ₹0 Paid হলে দেখাবে না)
+    const paidAmt = Number(sale.paid || 0);
+    let actualPayMode = '';
+    if (paidAmt > 0) {
+        actualPayMode = (sale.paymentHistory && sale.paymentHistory.length > 0)
+            ? [...new Set(sale.paymentHistory.filter(h => Number(h.amount || 0) > 0).map(h => h.mode || 'Cash'))].join(', ')
+            : (sale.paymentMode || 'Cash');
+    }
+    let payModeMsg = (paidAmt > 0 && actualPayMode) ? `\nPayment Mode: ${actualPayMode}` : '';
     let noteMsg = sale.txnNote ? `\nTxn/Note: ${sale.txnNote}` : '';
 
     const instName = typeof INSTITUTE_NAME !== 'undefined' ? INSTITUTE_NAME : 'Music Classes';
@@ -17174,7 +17217,7 @@ window.injectMissedClassButton = function() {
     btn.id = 'openMissedClassBtn';
     btn.type = 'button';
     btn.style.cssText = 'position:relative; z-index:20; pointer-events:auto; width:100%; margin:10px 0 14px 0; padding:12px 14px; border:none; border-radius:10px; background:linear-gradient(135deg, #ef4444, #dc2626); color:#ffffff; font-size:14px; font-weight:800; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; box-shadow:0 4px 10px rgba(239,68,68,0.28);';
-    btn.innerHTML = '<i class="fas fa-user-times"></i> Missed Classes Checker (তারিখ / বার)';
+    btn.innerHTML = '<i class="fas fa-user-times"></i> Missed Classes Checker (Date / Day)';
     attachMissedBtnClick(btn);
 
     if (target.id === 'missedClassBtnSlot') {
@@ -17212,10 +17255,10 @@ window.openMissedClassTracker = function() {
                 <div style="padding:12px 14px; border-bottom:1px dashed var(--border-color, #cbd5e1); background:var(--bg-body, #f8fafc);">
                     <div style="display:flex; gap:8px; margin-bottom:12px;">
                         <button id="missedModeDateBtn" type="button" onclick="window.switchMissedMode('date')" style="flex:1; padding:9px; border-radius:8px; border:1px solid var(--primary, #4f46e5); font-size:12.5px; font-weight:800; cursor:pointer;">
-                            <i class="far fa-calendar-alt"></i> Date Wise (তারিখ)
+                            <i class="far fa-calendar-alt"></i> Date Wise
                         </button>
                         <button id="missedModeDayBtn" type="button" onclick="window.switchMissedMode('day')" style="flex:1; padding:9px; border-radius:8px; border:1px solid var(--border-color, #cbd5e1); font-size:12.5px; font-weight:800; cursor:pointer;">
-                            <i class="fas fa-calendar-week"></i> Day Wise (বার)
+                            <i class="fas fa-calendar-week"></i> Day Wise
                         </button>
                     </div>
 
@@ -17441,7 +17484,7 @@ window.renderMissedClassResults = function() {
 
         if (list.length === 0) {
             html += `<div style="text-align:center; padding:24px 12px; background:var(--bg-card, #ffffff); border-radius:12px; border:1px dashed var(--border-color, #cbd5e1); color:var(--success, #10b981); font-size:13px; font-weight:700;">
-                ✅ এই ফিল্টারে কোনো স্টুডেন্ট পাওয়া যায়নি।
+                ✅ No students found for this filter.
             </div>`;
         } else {
             list.forEach(item => { html += buildMissedStudentCardHtml(item, dateStr); });
@@ -17559,7 +17602,7 @@ window.renderMissedClassResults = function() {
         </div>
     `;
 
-    area.innerHTML = summaryBar + topMissedHtml + (blocksHtml || `<div style="text-align:center; padding:24px 12px; background:var(--bg-card, #ffffff); border-radius:12px; border:1px dashed var(--border-color, #cbd5e1); color:var(--success, #10b981); font-size:13px; font-weight:700;">✅ এই মাসে / বারে কোনো মিসড ক্লাস পাওয়া যায়নি।</div>`);
+    area.innerHTML = summaryBar + topMissedHtml + (blocksHtml || `<div style="text-align:center; padding:24px 12px; background:var(--bg-card, #ffffff); border-radius:12px; border:1px dashed var(--border-color, #cbd5e1); color:var(--success, #10b981); font-size:13px; font-weight:700;">✅ No missed classes found for this month/day.</div>`);
 };
 
 window.openMissedDateInAttendance = function(dateStr) {
@@ -17762,3 +17805,497 @@ if (!window.__missedBtnTimerInit) {
         scheduleInject();
     }
 }
+// 🟠 আগের মাস/বছরের সমস্ত Old Dues খুঁজে বের করার ফাংশন
+window.getOldSalesDues = function() {
+    if (typeof salesDataArray === 'undefined' || !Array.isArray(salesDataArray)) return [];
+    
+    const now = new Date();
+    const curYear = now.getFullYear();
+    const curMonth = now.getMonth(); // 0 = Jan, 11 = Dec
+
+    return salesDataArray.filter(sale => {
+        const dueAmt = sale.due !== undefined ? Number(sale.due) : (Number(sale.price || 0) - Number(sale.paid || 0));
+        if (dueAmt <= 0) return false;
+
+        const d = new Date(sale.date);
+        if (isNaN(d)) return false;
+
+        // বর্তমান মাসের আগের যেকোনো মাস বা বছরের বকেয়া
+        return d.getFullYear() < curYear || (d.getFullYear() === curYear && d.getMonth() < curMonth);
+    }).sort((a, b) => new Date(a.date) - new Date(b.date)); // সবচেয়ে পুরোনো বাকি আগে দেখাবে
+};
+
+// 🟠 ১. আগের মাস/বছরের সমস্ত Old Dues খুঁজে বের করার ফাংশন
+window.getOldSalesDues = function() {
+    if (typeof salesDataArray === 'undefined' || !Array.isArray(salesDataArray)) return [];
+
+    const now = new Date();
+    const curYear = now.getFullYear();
+    const curMonth = now.getMonth();
+
+    return salesDataArray.filter(sale => {
+        const dueAmt = sale.due !== undefined ? Number(sale.due) : (Number(sale.price || 0) - Number(sale.paid || 0));
+        if (dueAmt <= 0) return false;
+
+        const d = new Date(sale.date);
+        if (isNaN(d)) return false;
+
+        return d.getFullYear() < curYear || (d.getFullYear() === curYear && d.getMonth() < curMonth);
+    }).sort((a, b) => new Date(a.date) - new Date(b.date));
+};
+
+// 🟠 ২. Old Dues ব্যানার আপডেট করার ফাংশন
+window.updateOldDuesBanner = function() {
+    const banner = document.getElementById('oldDuesBanner');
+    const badge = document.getElementById('oldDuesBadge');
+    if (!banner || !badge) return;
+
+    const oldDues = window.getOldSalesDues();
+    if (oldDues.length > 0) {
+        const totalOldDue = oldDues.reduce((sum, s) => {
+            const d = s.due !== undefined ? Number(s.due) : (Number(s.price || 0) - Number(s.paid || 0));
+            return sum + d;
+        }, 0);
+        badge.innerText = `${oldDues.length} Dues (₹${totalOldDue})`;
+        banner.style.display = 'flex';
+    } else {
+        banner.style.display = 'none';
+    }
+};
+
+// 🟠 ৩. Old Dues পপ-আপ দেখানোর ফাংশন (Pay + WhatsApp + SMS সহ)
+window.showOldDuesModal = function() {
+    const oldDues = window.getOldSalesDues();
+    if (oldDues.length === 0) {
+        Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'No Old Dues Pending!', showConfirmButton: false, timer: 1800 });
+        return;
+    }
+
+    let totalOldDue = 0;
+    const listHtml = oldDues.map(sale => {
+        const dueAmt = sale.due !== undefined ? Number(sale.due) : (Number(sale.price || 0) - Number(sale.paid || 0));
+        totalOldDue += dueAmt;
+
+        const studentObj = (typeof students !== 'undefined') ? students.find(st => String(st.id) === String(sale.studentId)) : null;
+        const displayName = sale.studentName || (studentObj ? studentObj.name : 'Guest Customer');
+        const itemsText = (sale.cart && sale.cart.length > 0)
+            ? sale.cart.map(c => `${c.name} (x${c.qty})`).join(', ')
+            : (sale.item || 'Accessory');
+
+        const dObj = new Date(sale.date);
+        const dateStr = isNaN(dObj) ? (sale.date || '') : dObj.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+
+        return `
+            <div style="text-align: left; padding: 12px; margin-bottom: 10px; border-radius: 10px; background: var(--bg-input); border: 1px solid var(--border-color); border-left: 4px solid #f59e0b;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                    <strong style="font-size: 14px; color: var(--text-main);">${displayName}</strong>
+                    <span style="font-size: 11px; color: var(--text-muted); font-weight: 600;">📅 ${dateStr}</span>
+                </div>
+                <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">${itemsText}</div>
+                <div style="display: flex; justify-content: space-between; align-items: center; font-size: 13px; margin-bottom: 10px;">
+                    <span>Total: <b>₹${sale.price}</b> | Paid: <b style="color: #10b981;">₹${sale.paid || 0}</b></span>
+                    <span style="color: #ef4444; font-weight: 800;">Due: ₹${dueAmt}</span>
+                </div>
+                <button onclick="window.openOldDuePayModal('${sale.id}')" style="width: 100%; background: #10b981; color: white; border: none; padding: 9px; border-radius: 8px; font-size: 13px; font-weight: bold; cursor: pointer; margin-bottom: 7px;">
+                    <i class="fas fa-rupee-sign"></i> Pay Due (₹${dueAmt})
+                </button>
+                <div style="display: flex; gap: 8px;">
+                    <button onclick="window.sendOldDueMsg('wa', '${sale.id}')" style="flex: 1; background: #25D366; color: white; border: none; padding: 8px; border-radius: 7px; font-size: 12px; font-weight: bold; cursor: pointer;">
+                        <i class="fab fa-whatsapp"></i> WhatsApp
+                    </button>
+                    <button onclick="window.sendOldDueMsg('sms', '${sale.id}')" style="flex: 1; background: #f59e0b; color: white; border: none; padding: 8px; border-radius: 7px; font-size: 12px; font-weight: bold; cursor: pointer;">
+                        <i class="fas fa-sms"></i> SMS
+                    </button>
+                </div>
+            </div>
+        `;
+    }).join('');
+
+    Swal.fire({
+        title: `Old Dues (₹${totalOldDue})`,
+        html: `<div style="max-height: 60vh; overflow-y: auto; padding-right: 4px;">${listHtml}</div>`,
+        confirmButtonText: 'Close',
+        confirmButtonColor: '#ef4444',
+        showCloseButton: true
+    });
+};
+
+// 🟠 ৪. Old Due থেকে সরাসরি WhatsApp বা SMS পাঠানোর ফাংশন (সব নম্বরের জন্য কাজ করবে)
+window.sendOldDueMsg = function(type, saleId, paidNowAmt = 0) {
+    const sale = salesDataArray.find(s => String(s.id) === String(saleId));
+    if (!sale) {
+        Swal.fire('Error', 'Sale record not found!', 'error');
+        return;
+    }
+
+    const isGuest = !sale.studentId || String(sale.studentId) === '0' || sale.studentId === 'guest';
+    const studentObj = (!isGuest && typeof students !== 'undefined')
+        ? students.find(st => String(st.id) === String(sale.studentId))
+        : null;
+
+    const customerName = sale.studentName || (studentObj ? studentObj.name : 'Customer');
+    const itemsText = (sale.cart && sale.cart.length > 0)
+        ? sale.cart.map(c => `${c.name} (x${c.qty})`).join(', ')
+        : (sale.item || 'Accessories');
+
+    const totalAmt = Number(sale.price || 0);
+    const totalPaid = Number(sale.paid || 0);
+    const dueAmt = sale.due !== undefined ? Number(sale.due) : (totalAmt - totalPaid);
+    const dObj = new Date(sale.date);
+    const dateStr = isNaN(dObj) ? (sale.date || '') : dObj.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+    const instName = typeof INSTITUTE_NAME !== 'undefined' ? INSTITUTE_NAME : 'Music Classes';
+
+    let msgBody = '';
+    if (paidNowAmt > 0) {
+        const lastPay = (sale.paymentHistory && sale.paymentHistory.length > 0)
+            ? sale.paymentHistory[sale.paymentHistory.length - 1]
+            : {};
+        const payMode = lastPay.mode || sale.paymentMode || 'Cash';
+        const payTxn = lastPay.txnId || lastPay.note || '';
+        const txnLine = payTxn ? `\nTxn ID / Note: ${payTxn}` : '';
+
+        // পেমেন্ট জমা নেওয়ার পরের কনফার্মেশন মেসেজ
+        msgBody = `Dear ${customerName},\n\nPayment of ₹${paidNowAmt} (${payMode}) has been received for your accessories (${itemsText}, Date: ${dateStr}).${txnLine}\nTotal Bill: ₹${totalAmt}\nTotal Paid: ₹${totalPaid}\n${dueAmt > 0 ? `Remaining Due: ₹${dueAmt}` : 'Status: Fully Paid'}\n\nThank you!\nSrikanta Banerjee\n(${instName})`;
+    } else {
+        // Old Due রিমাইন্ডার মেসেজ
+        msgBody = `Dear ${customerName},\n\nThis is a friendly reminder that ₹${dueAmt} is pending for your accessories purchase (${itemsText}) on ${dateStr}.\nTotal Bill: ₹${totalAmt} | Paid: ₹${totalPaid} | Due: ₹${dueAmt}\n\nPlease clear the due amount at your earliest convenience. Thank you.\n\nRegards,\nSrikanta Banerjee\n(${instName})`;
+    }
+
+    // স্টুডেন্টের ২টি ফোন নম্বর থাকলে সিলেক্ট করার পপ-আপ দেখাবে
+    if (studentObj && studentObj.phone && studentObj.altPhone && typeof window.choosePhoneAndSend === 'function') {
+        window.choosePhoneAndSend(studentObj, type, msgBody);
+        return;
+    }
+
+    const rawPhone = studentObj
+        ? (studentObj.phone || studentObj.altPhone || '')
+        : (sale.guestPhone || sale.phone || '');
+
+    const cleanDigits = String(rawPhone).replace(/[^0-9]/g, '');
+    if (!cleanDigits) {
+        Swal.fire('Error', 'Customer phone number is missing!', 'error');
+        return;
+    }
+
+    if (type === 'wa') {
+        const waPhone = cleanDigits.length === 10 ? '91' + cleanDigits : cleanDigits;
+        window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(msgBody)}`, '_blank');
+    } else if (type === 'sms') {
+        window.open(`sms:${cleanDigits}?body=${encodeURIComponent(msgBody)}`, '_self');
+    }
+};
+
+// 🟠 ৫. Old Due পপ-আপ থেকে পেমেন্ট নেওয়ার মোডাল
+window.openOldDuePayModal = async function(saleId) {
+    const saleIndex = salesDataArray.findIndex(s => String(s.id) === String(saleId));
+    if (saleIndex === -1) {
+        Swal.fire('Error', 'Sale record not found!', 'error');
+        return;
+    }
+
+    const sale = salesDataArray[saleIndex];
+    const totalAmt = Number(sale.price || 0);
+    const prevPaid = Number(sale.paid || 0);
+    const currentDue = sale.due !== undefined ? Number(sale.due) : (totalAmt - prevPaid);
+
+    const itemsText = (sale.cart && sale.cart.length > 0)
+        ? sale.cart.map(c => `${c.name} (x${c.qty})`).join(', ')
+        : (sale.item || 'Accessory');
+
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+    const { value: payData, isConfirmed } = await Swal.fire({
+        title: 'Pay Old Due',
+        html: `
+            <div style="text-align:left; font-size:13px; background:var(--bg-input); padding:12px; border-radius:10px; border:1px dashed var(--border-color); margin-bottom:12px;">
+                <div><strong>Customer:</strong> <span style="color:var(--primary); font-weight:700;">${sale.studentName || 'Guest Customer'}</span></div>
+                <div style="margin-top:3px;"><strong>Items:</strong> ${itemsText}</div>
+                <div style="margin-top:3px;"><strong>Total:</strong> ₹${totalAmt} | <strong style="color:#10b981;">Paid:</strong> ₹${prevPaid}</div>
+                <div id="oldDueLivePreview" style="margin-top:8px; padding-top:8px; border-top:1px dashed var(--border-color); font-size:15px; font-weight:800; color:#10b981;">
+                    Status: Fully Paid (₹0 Due)
+                </div>
+            </div>
+
+            <div style="text-align:left; display:flex; flex-direction:column; gap:10px;">
+                <div>
+                    <label style="font-size:12px; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">Amount Paying Now (₹)</label>
+                    <input type="number" id="oldDuePayAmt" value="${currentDue}" min="1" oninput="window.updateOldDuePayPreview(${currentDue}, this.value)" style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-input); color:var(--text-main); font-size:16px; font-weight:800; box-sizing:border-box;">
+                </div>
+
+                <div style="display:flex; gap:8px;">
+                    <div style="flex:1;">
+                        <label style="font-size:12px; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">Payment Date</label>
+                        <input type="date" id="oldDuePayDate" value="${todayStr}" style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-input); color:var(--text-main); font-size:13px; box-sizing:border-box;">
+                    </div>
+                    <div style="flex:1;">
+                        <label style="font-size:12px; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">Mode</label>
+                        <select id="oldDuePayMode" style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-input); color:var(--text-main); font-size:13px; box-sizing:border-box;">
+                            <option value="Cash">Cash</option>
+                            <option value="Online">Online / UPI</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label style="font-size:12px; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">Txn ID / Note (Optional)</label>
+                    <input type="text" id="oldDuePayNote" placeholder="Optional Txn ID or note..." style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-input); color:var(--text-main); font-size:13px; box-sizing:border-box;">
+                </div>
+            </div>
+        `,
+        showCancelButton: true,
+        confirmButtonText: 'Confirm Payment',
+        cancelButtonText: 'Cancel',
+        confirmButtonColor: '#10b981',
+        cancelButtonColor: '#ef4444',
+        allowOutsideClick: false,
+        preConfirm: () => {
+            const amt = parseFloat(document.getElementById('oldDuePayAmt').value);
+            const dateVal = document.getElementById('oldDuePayDate').value || todayStr;
+            const modeVal = document.getElementById('oldDuePayMode').value || 'Cash';
+            const noteVal = document.getElementById('oldDuePayNote').value.trim();
+
+            if (isNaN(amt) || amt <= 0) {
+                Swal.showValidationMessage('Please enter a valid amount!');
+                return false;
+            }
+            return { amt, dateVal, modeVal, noteVal };
+        }
+    });
+
+    if (!isConfirmed || !payData) return;
+
+    // আগের পেমেন্ট হিস্ট্রি না থাকলে সেটা সুরক্ষিত রাখা
+    if (!Array.isArray(sale.paymentHistory) || sale.paymentHistory.length === 0) {
+        sale.paymentHistory = prevPaid > 0 ? [{
+            date: sale.date || todayStr,
+            amount: prevPaid,
+            mode: sale.paymentMode || sale.paymentMethod || 'Cash',
+            method: sale.paymentMode || sale.paymentMethod || 'Cash',
+            txnId: sale.txnNote || '',
+            note: sale.txnNote || ''
+        }] : [];
+    }
+
+    const timeNow = new Date().toTimeString().slice(0, 8);
+    const fullDateIso = `${payData.dateVal}T${timeNow}`;
+
+    sale.paymentHistory.push({
+        date: fullDateIso,
+        amount: payData.amt,
+        mode: payData.modeVal,
+        method: payData.modeVal,
+        txnId: payData.noteVal,
+        note: payData.noteVal
+    });
+
+    sale.paid = prevPaid + payData.amt;
+    sale.due = totalAmt - sale.paid;
+    const isGuestSale = !sale.studentId || String(sale.studentId) === '0' || sale.studentId === 'guest';
+if (!isGuestSale && typeof window.addAccessoryDueToStudent === 'function') {
+    window.addAccessoryDueToStudent(sale.studentId, parseInt(sale.id), itemsText, sale.due);
+}
+    sale.paymentMode = payData.modeVal;
+    sale.paymentMethod = payData.modeVal;
+
+    // ডেটাবেস ও UI আপডেট
+    const saleYear = new Date(sale.date).getFullYear();
+    if (typeof window.syncSalesToFirebase === 'function') {
+        if (!isNaN(saleYear)) window.syncSalesToFirebase(saleYear);
+        else window.syncSalesToFirebase();
+    }
+    if (typeof window.renderSalesUI === 'function') window.renderSalesUI();
+    window.updateOldDuesBanner();
+
+    const remainingOldDues = window.getOldSalesDues().length;
+    const backBtnHtml = remainingOldDues > 0
+        ? `<button onclick="window.showOldDuesModal()" style="width:100%; margin-top:10px; background:#f59e0b; color:#fff; border:none; padding:10px; border-radius:8px; font-weight:bold; cursor:pointer;"><i class="fas fa-arrow-left"></i> Back to Old Dues (${remainingOldDues})</button>`
+        : '';
+
+    const receiptBtnHtml = (typeof window.generateSalePDF === 'function')
+        ? `<button class="btn-like btn-receipt" style="padding:10px 6px; flex:1; white-space:nowrap; font-size:12.5px; display:inline-flex; align-items:center; justify-content:center; gap:4px;" onclick="window.openOldDueReceiptPDF('${sale.id}')"><i class="fas fa-file-pdf"></i> Receipt</button>`
+        : '';
+
+    const txnBadgeHtml = payData.noteVal
+        ? `<div style="margin-top:6px; font-size:12px; color:#4f46e5; font-weight:700; background:rgba(79,70,229,0.08); display:inline-block; padding:4px 10px; border-radius:6px; border:1px dashed #6366f1;"><i class="fas fa-hashtag"></i> Txn / Note: ${payData.noteVal}</div>`
+        : '';
+
+    Swal.fire({
+        title: 'Payment Saved!',
+        html: `
+            <p style="font-size:14px; margin-bottom:14px;">₹${payData.amt} (<b>${payData.modeVal}</b>) received from <b>${sale.studentName || 'Customer'}</b>.${txnBadgeHtml ? '<br>' + txnBadgeHtml : ''}</p>
+            <div style="display:flex; gap:6px; justify-content:center; align-items:center; flex-wrap:nowrap;">
+                ${receiptBtnHtml}
+                <button class="btn-like btn-whatsapp" style="padding:10px 8px; flex:1.35; white-space:nowrap; font-size:12.5px; display:inline-flex; align-items:center; justify-content:center; gap:4px;" onclick="window.sendOldDueMsg('wa', '${sale.id}', ${payData.amt})"><i class="fab fa-whatsapp"></i> WhatsApp</button>
+                <button class="btn-like btn-sms" style="padding:10px 6px; flex:0.85; white-space:nowrap; font-size:12.5px; display:inline-flex; align-items:center; justify-content:center; gap:4px;" onclick="window.sendOldDueMsg('sms', '${sale.id}', ${payData.amt})"><i class="fas fa-sms"></i> SMS</button>
+            </div>
+            ${backBtnHtml}
+        `,
+        icon: 'success',
+        confirmButtonText: 'Close',
+        confirmButtonColor: '#ef4444',
+        allowOutsideClick: false,
+        allowEscapeKey: false
+    });
+};
+
+// 🟠 ৬. Pay পপ-আপে লাইভ Remaining Due / Return Change দেখানোর ফাংশন
+window.updateOldDuePayPreview = function(originalDue, val) {
+    const amt = parseFloat(val) || 0;
+    const rem = originalDue - amt;
+    const el = document.getElementById('oldDueLivePreview');
+    if (!el) return;
+
+    if (rem > 0) {
+        el.innerHTML = `Remaining Due: <span style="color:#ef4444;">₹${rem}</span>`;
+    } else if (rem < 0) {
+        el.innerHTML = `Return Change: <span style="color:#f59e0b;">₹${Math.abs(rem)}</span>`;
+    } else {
+        el.innerHTML = `Status: <span style="color:#10b981;">Fully Paid (₹0 Due)</span>`;
+    }
+};
+
+// 🟠 ৭. পেমেন্টের পর নিরাপদে PDF রিসিট ওপেন করার ফাংশন
+window.openOldDueReceiptPDF = function(saleId) {
+    const sale = salesDataArray.find(s => String(s.id) === String(saleId));
+    if (!sale || typeof window.generateSalePDF !== 'function') return;
+
+    const isGuest = !sale.studentId || String(sale.studentId) === '0' || sale.studentId === 'guest';
+    const pdfStudentData = isGuest
+        ? { name: sale.studentName || 'Guest Customer', phone: sale.guestPhone || '', class: 'Guest Customer' }
+        : students.find(st => String(st.id) === String(sale.studentId));
+
+    Swal.close();
+    setTimeout(() => window.generateSalePDF(sale, pdfStudentData), 250);
+};
+// 🟢 ১. Checkout করার পর Receipt, WhatsApp ও SMS পপ-আপ (Close না করলে বন্ধ হবে না)
+window.showSaleCheckoutPopup = function(saleId) {
+    const sale = salesDataArray.find(s => String(s.id) === String(saleId));
+    if (!sale) return;
+
+    const totalAmt = Number(sale.price || 0);
+    const paidAmt = Number(sale.paid || 0);
+    const dueAmt = sale.due !== undefined ? Number(sale.due) : (totalAmt - paidAmt);
+    const itemsText = (sale.cart && sale.cart.length > 0)
+        ? sale.cart.map(c => `${c.name} (x${c.qty})`).join(', ')
+        : (sale.item || 'Accessories');
+
+    const statusLine = dueAmt > 0
+        ? `<span style="color:#ef4444; font-weight:800;">Due: ₹${dueAmt}</span>`
+        : `<span style="color:#10b981; font-weight:800;">Fully Paid</span>`;
+
+    Swal.fire({
+        title: 'Sale Completed!',
+        html: `
+            <p style="font-size:13.5px; margin-bottom:10px; line-height:1.5;">
+                <b>${sale.studentName || 'Customer'}</b> — ${itemsText}<br>
+                Total: <b>₹${totalAmt}</b> | Paid: <b style="color:#10b981;">₹${paidAmt}</b> | ${statusLine}
+            </p>
+            <div style="display:flex; gap:6px; justify-content:center; align-items:center; flex-wrap:nowrap;">
+                <button class="btn-like btn-receipt" style="padding:10px 6px; flex:1; white-space:nowrap; font-size:12.5px; display:inline-flex; align-items:center; justify-content:center; gap:4px;" onclick="window.openCheckoutReceiptPDF('${sale.id}')">
+                    <i class="fas fa-file-pdf"></i> Receipt
+                </button>
+                <button class="btn-like btn-whatsapp" style="padding:10px 8px; flex:1.35; white-space:nowrap; font-size:12.5px; display:inline-flex; align-items:center; justify-content:center; gap:4px;" onclick="window.sendCheckoutSaleMsg('wa', '${sale.id}')">
+                    <i class="fab fa-whatsapp"></i> WhatsApp
+                </button>
+                <button class="btn-like btn-sms" style="padding:10px 6px; flex:0.85; white-space:nowrap; font-size:12.5px; display:inline-flex; align-items:center; justify-content:center; gap:4px;" onclick="window.sendCheckoutSaleMsg('sms', '${sale.id}')">
+                    <i class="fas fa-sms"></i> SMS
+                </button>
+            </div>
+            <div id="checkoutPhonePicker" style="margin-top:10px;"></div>
+        `,
+        icon: 'success',
+        confirmButtonText: 'Close',
+        confirmButtonColor: '#ef4444',
+        allowOutsideClick: false,
+        allowEscapeKey: false
+    });
+};
+
+// 🟢 ২. Receipt বাটনে ক্লিক করলে "Receipt Generated" পপ-আপ ওপেন হবে
+window.openCheckoutReceiptPDF = function(saleId) {
+    const sale = salesDataArray.find(s => String(s.id) === String(saleId));
+    if (!sale || typeof window.generateSalePDF !== 'function') return;
+
+    const isGuest = !sale.studentId || String(sale.studentId) === '0' || sale.studentId === 'guest';
+    const pdfStudentData = isGuest
+        ? { name: sale.studentName || 'Guest Customer', phone: sale.guestPhone || '', class: 'Guest Customer' }
+        : students.find(st => String(st.id) === String(sale.studentId));
+
+    window.generateSalePDF(sale, pdfStudentData);
+};
+
+// 🟢 ৩. WhatsApp ও SMS-এ রিসিট মেসেজ পাঠানো (পপ-আপ বন্ধ না করেই)
+window.sendCheckoutSaleMsg = function(type, saleId, forcedPhone = '') {
+    const sale = salesDataArray.find(s => String(s.id) === String(saleId));
+    if (!sale) return;
+
+    const picker = document.getElementById('checkoutPhonePicker');
+    const isGuest = !sale.studentId || String(sale.studentId) === '0' || sale.studentId === 'guest';
+    const studentObj = (!isGuest && typeof students !== 'undefined')
+        ? students.find(st => String(st.id) === String(sale.studentId))
+        : null;
+
+    // ২টি নম্বর থাকলে পপ-আপ বন্ধ না করে নিচেই নম্বর সিলেক্ট করার বাটন দেখাবে
+    if (!forcedPhone && studentObj && studentObj.phone && studentObj.altPhone && picker) {
+        const label = type === 'wa' ? 'WhatsApp' : 'SMS';
+        const btnBg = type === 'wa' ? '#25D366' : '#f59e0b';
+        const p1 = String(studentObj.phone).replace(/'/g, '');
+        const p2 = String(studentObj.altPhone).replace(/'/g, '');
+        picker.innerHTML = `
+            <div style="background:var(--bg-input); border:1px dashed var(--border-color); padding:10px; border-radius:10px; text-align:center;">
+                <div style="font-size:12px; font-weight:700; color:var(--text-muted); margin-bottom:8px;">Select Number for ${label}:</div>
+                <div style="display:flex; gap:8px;">
+                    <button onclick="window.sendCheckoutSaleMsg('${type}', '${sale.id}', '${p1}')" style="flex:1; background:${btnBg}; color:#fff; border:none; padding:8px; border-radius:7px; font-size:12px; font-weight:700; cursor:pointer;">Primary: ${p1}</button>
+                    <button onclick="window.sendCheckoutSaleMsg('${type}', '${sale.id}', '${p2}')" style="flex:1; background:${btnBg}; color:#fff; border:none; padding:8px; border-radius:7px; font-size:12px; font-weight:700; cursor:pointer;">Alt: ${p2}</button>
+                </div>
+            </div>
+        `;
+        return;
+    }
+
+    const rawPhone = forcedPhone
+        || (studentObj ? (studentObj.phone || studentObj.altPhone || '') : '')
+        || sale.guestPhone || sale.phone || '';
+
+    const cleanDigits = String(rawPhone).replace(/[^0-9]/g, '');
+    if (!cleanDigits) {
+        if (picker) {
+            picker.innerHTML = `<div style="color:#ef4444; font-size:12px; font-weight:700;">Customer phone number is missing!</div>`;
+        }
+        return;
+    }
+
+    const customerName = sale.studentName || (studentObj ? studentObj.name : 'Customer');
+    const itemsText = (sale.cart && sale.cart.length > 0)
+        ? sale.cart.map(c => `${c.name} (x${c.qty})`).join(', ')
+        : (sale.item || 'Accessories');
+
+    const totalAmt = Number(sale.price || 0);
+    const paidAmt = Number(sale.paid || 0);
+    const dueAmt = sale.due !== undefined ? Number(sale.due) : (totalAmt - paidAmt);
+    const discAmt = Number(sale.discount || 0);
+    const mode = (paidAmt > 0) ? (sale.paymentMode || sale.paymentMethod || 'Cash') : '';
+    const modeText = mode ? ` (${mode})` : '';
+    const txnNote = sale.txnNote || sale.transactionId || '';
+
+    const dObj = new Date(sale.date);
+    const dateStr = isNaN(dObj) ? (sale.date || '') : dObj.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+    const instName = typeof INSTITUTE_NAME !== 'undefined' ? INSTITUTE_NAME : 'Music Classes';
+
+    let msgBody = `Dear ${customerName},\n\nThank you for your purchase!\n\n*Purchase Receipt*\nDate: ${dateStr}\nItems: ${itemsText}\n`;
+    if (discAmt > 0) msgBody += `Discount: ₹${discAmt}\n`;
+    msgBody += `Total Amount: ₹${totalAmt}\nPaid Amount: ₹${paidAmt}${modeText}\n`;
+    msgBody += dueAmt > 0 ? `Due Amount: ₹${dueAmt}\n` : `Status: Fully Paid\n`;
+    if (txnNote) msgBody += `Note / Txn ID: ${txnNote}\n`;
+    msgBody += `\nRegards,\nSrikanta Banerjee\n(${instName})`;
+
+    if (picker) picker.innerHTML = '';
+
+    if (type === 'wa') {
+        const waPhone = cleanDigits.length === 10 ? '91' + cleanDigits : cleanDigits;
+        window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(msgBody)}`, '_blank');
+    } else if (type === 'sms') {
+        window.open(`sms:${cleanDigits}?body=${encodeURIComponent(msgBody)}`, '_self');
+    }
+};
