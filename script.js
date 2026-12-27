@@ -7,7 +7,6 @@
             messagingSenderId: "198959369817",
             appId: "1:198959369817:web:f24dfd15b9d3d897d9eb48"
         };
-
         const app = firebase.initializeApp(firebaseConfig);
         const db = firebase.firestore();
 
@@ -18353,4 +18352,208 @@ window.sendCheckoutSaleMsg = function(type, saleId, forcedPhone = '') {
     } else if (type === 'sms') {
         window.open(`sms:${cleanDigits}?body=${encodeURIComponent(msgBody)}`, '_self');
     }
+};
+// 🟢 Timetable বা Photo List থেকে Student Profile ওপেন করা (যাতে পপ-আপের ওপরেই খোলে এবং Timetable বন্ধ না হয়)
+window.openStudentProfileFromTimetable = function(studentId) {
+    if (typeof showStudentDetails === 'function') {
+        showStudentDetails(studentId);
+        // Student Profile মোডালটিকে সবার ওপরে (z-index) নিয়ে আসা
+        const nameEl = document.getElementById('modalStudentName');
+        if (nameEl) {
+            const profileModal = nameEl.closest('.modal') || nameEl.closest('[id*="Modal"]') || nameEl.parentElement.parentElement;
+            if (profileModal) {
+                profileModal.style.zIndex = '99999';
+            }
+        }
+    }
+};
+
+// 🟢 Green Circle: নির্দিষ্ট দিনের সব স্টুডেন্টের ছবি-সহ লিস্ট পপ-আপ
+window.openDayStudentsPhotoPopup = function(day) {
+    const activeStudents = students.filter(s =>
+        typeof isStudentCurrentlyActive === 'function' ? isStudentCurrentlyActive(s) : true
+    );
+    const dayStudents = activeStudents
+        .filter(s => (s.class_day || '').trim().toLowerCase() === day.toLowerCase())
+        .sort((a, b) => (a.class_time || '').localeCompare(b.class_time || ''));
+
+    if (dayStudents.length === 0) return;
+
+    // আগের ওভারলে থাকলে মুছে নতুন করে তৈরি
+    const existing = document.getElementById('timetableDayPhotoModal');
+    if (existing) existing.remove();
+
+    const cardsHtml = dayStudents.map(st => {
+        const displayTime = (st.class_time && typeof formatTime12H === 'function')
+            ? formatTime12H(st.class_time)
+            : (st.class_time || 'Time Not Set');
+
+        const photoHtml = st.photo
+            ? `<img src="${st.photo}" alt="${st.name}" style="width: 48px; height: 48px; border-radius: 50%; object-fit: cover; border: 2px solid var(--primary); flex-shrink: 0;">`
+            : `<div style="width: 48px; height: 48px; border-radius: 50%; background: var(--primary); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 18px; flex-shrink: 0;">${(st.name || '?').charAt(0).toUpperCase()}</div>`;
+
+        return `
+        <div onclick="window.openStudentProfileFromTimetable(${st.id})" style="display: flex; align-items: center; gap: 12px; background: var(--bg-input); border: 1px solid var(--border-color); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; cursor: pointer;">
+            ${photoHtml}
+            <div style="flex: 1; min-width: 0; text-align: left;">
+                <div style="font-weight: 800; font-size: 14px; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${st.name}</div>
+                <div style="font-size: 12px; color: var(--primary); font-weight: 600; margin-top: 2px;">🎵 ${st.class || 'Music Class'}</div>
+                <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px;"><i class="far fa-clock"></i> ${displayTime}</div>
+            </div>
+            <i class="fas fa-chevron-right" style="color: var(--text-muted); font-size: 13px;"></i>
+        </div>`;
+    }).join('');
+
+    const overlay = document.createElement('div');
+    overlay.id = 'timetableDayPhotoModal';
+    overlay.style.cssText = 'position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72); z-index: 20000; display: flex; align-items: center; justify-content: center; padding: 14px; box-sizing: border-box;';
+
+    overlay.innerHTML = `
+        <div style="width: 100%; max-width: 420px; background: var(--bg-card); color: var(--text-main); border: 1px solid var(--border-color); border-radius: 16px; padding: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.4); box-sizing: border-box;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed var(--border-color); padding-bottom: 10px; margin-bottom: 12px;">
+                <h3 style="margin: 0; font-size: 17px; font-weight: 900; color: var(--primary);">
+                    <i class="fas fa-users" style="margin-right: 6px;"></i>${day} (${dayStudents.length} Students)
+                </h3>
+                <button onclick="document.getElementById('timetableDayPhotoModal').remove()" style="background: rgba(239,68,68,0.15); color: #ef4444; border: none; width: 30px; height: 30px; border-radius: 50%; font-size: 16px; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center;">&times;</button>
+            </div>
+            <div style="max-height: 62vh; overflow-y: auto; padding-right: 2px;">
+                ${cardsHtml}
+            </div>
+            <div style="margin-top: 12px; text-align: center;">
+                <button onclick="document.getElementById('timetableDayPhotoModal').remove()" style="background: #ef4444; color: #fff; border: none; padding: 9px 26px; border-radius: 8px; font-size: 14px; font-weight: 700; cursor: pointer;">Close</button>
+            </div>
+        </div>
+    `;
+
+    document.body.appendChild(overlay);
+};
+
+// 🟢 Weekly Batch Timetable Popup
+window.openWeeklyTimetable = function() {
+    const activeStudents = students.filter(s =>
+        typeof isStudentCurrentlyActive === 'function' ? isStudentCurrentlyActive(s) : true
+    );
+
+    const daysOrder = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    const timetable = {};
+    daysOrder.forEach(d => timetable[d] = {});
+    const otherSlots = [];
+
+    activeStudents.forEach(s => {
+        const rawDay = (s.class_day || '').trim();
+        const matchedDay = daysOrder.find(d => d.toLowerCase() === rawDay.toLowerCase());
+        const timeKey = (s.class_time || 'Not Set').trim();
+
+        if (matchedDay) {
+            if (!timetable[matchedDay][timeKey]) {
+                timetable[matchedDay][timeKey] = [];
+            }
+            timetable[matchedDay][timeKey].push(s);
+        } else {
+            otherSlots.push(s);
+        }
+    });
+
+    let html = `<div style="max-height: 70vh; overflow-y: auto; text-align: left; padding: 4px;">`;
+
+    daysOrder.forEach(day => {
+        const timeSlots = Object.keys(timetable[day]).sort((a, b) => {
+            if (a === 'Not Set') return 1;
+            if (b === 'Not Set') return -1;
+            return a.localeCompare(b);
+        });
+
+        let dayTotal = 0;
+        timeSlots.forEach(t => dayTotal += timetable[day][t].length);
+
+        const dayBadgeBg = dayTotal === 0 ? 'rgba(16, 185, 129, 0.15)' : 'rgba(99, 102, 241, 0.15)';
+        const dayBadgeColor = dayTotal === 0 ? '#10b981' : 'var(--primary)';
+        const dayBadgeClick = dayTotal > 0 ? `onclick="window.openDayStudentsPhotoPopup('${day}')"` : '';
+        const dayBadgeCursor = dayTotal > 0 ? 'cursor: pointer;' : '';
+
+        html += `
+        <div style="background: var(--bg-input); border: 1px solid var(--border-color); border-radius: 12px; padding: 12px; margin-bottom: 12px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed var(--border-color); padding-bottom: 8px; margin-bottom: 8px;">
+                <span style="font-weight: 800; font-size: 15px; color: var(--text-main);">
+                    <i class="far fa-calendar-alt" style="color: var(--primary); margin-right: 6px;"></i>${day}
+                </span>
+                <span ${dayBadgeClick} style="background: ${dayBadgeBg}; color: ${dayBadgeColor}; padding: 4px 11px; border-radius: 20px; font-size: 12px; font-weight: 700; ${dayBadgeCursor}">
+                    ${dayTotal === 0 ? 'Free Day' : `${dayTotal} Student${dayTotal > 1 ? 's' : ''}`}
+                </span>
+            </div>`;
+
+        if (timeSlots.length === 0) {
+            html += `<div style="font-size: 12px; color: var(--text-muted); font-style: italic;">কোনো ব্যাচ নেই (নতুন ব্যাচের জন্য ফাঁকা)</div>`;
+        } else {
+            timeSlots.forEach(timeKey => {
+                const slotStudents = timetable[day][timeKey];
+                const count = slotStudents.length;
+                const displayTime = (timeKey !== 'Not Set' && typeof formatTime12H === 'function')
+                    ? formatTime12H(timeKey)
+                    : timeKey;
+
+                let countBg = 'rgba(16, 185, 129, 0.15)';
+                let countColor = '#10b981';
+                if (count >= 7) {
+                    countBg = 'rgba(239, 68, 68, 0.15)';
+                    countColor = '#ef4444';
+                } else if (count >= 4) {
+                    countBg = 'rgba(245, 158, 11, 0.15)';
+                    countColor = '#f59e0b';
+                }
+
+                const studentListHtml = slotStudents.map(st =>
+                    `<div onclick="window.openStudentProfileFromTimetable(${st.id})" style="display:flex; justify-content:space-between; align-items:center; padding: 7px 6px; border-bottom: 1px dotted var(--border-color); font-size: 12.5px; cursor: pointer; border-radius: 6px;">
+                        <span style="color: var(--text-main); font-weight: 700;">• ${st.name}</span>
+                        <span style="color: var(--text-muted); font-size: 11.5px;">${st.class || 'Music'} <i class="fas fa-chevron-right" style="font-size: 10px; margin-left: 4px; color: var(--primary);"></i></span>
+                    </div>`
+                ).join('');
+
+                html += `
+                <details style="background: var(--bg-body); border: 1px solid var(--border-color); border-radius: 8px; padding: 8px 10px; margin-bottom: 6px;">
+                    <summary style="display: flex; justify-content: space-between; align-items: center; cursor: pointer; list-style: none; font-size: 13px; font-weight: 700; color: var(--text-main);">
+                        <span><i class="far fa-clock" style="color: var(--primary); margin-right: 6px;"></i>${displayTime}</span>
+                        <span style="background: ${countBg}; color: ${countColor}; padding: 2px 8px; border-radius: 12px; font-size: 11.5px; font-weight: 800;">
+                            ${count} জন <i class="fas fa-chevron-down" style="font-size: 10px; margin-left: 3px;"></i>
+                        </span>
+                    </summary>
+                    <div style="margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--border-color);">
+                        ${studentListHtml}
+                    </div>
+                </details>`;
+            });
+        }
+
+        html += `</div>`;
+    });
+
+    if (otherSlots.length > 0) {
+        const otherListHtml = otherSlots.map(st =>
+            `<div onclick="window.openStudentProfileFromTimetable(${st.id})" style="font-size: 12px; color: var(--text-main); padding: 5px 0; cursor: pointer;">• ${st.name} (${st.class_day || 'No Day'} - ${st.class_time || 'No Time'})</div>`
+        ).join('');
+
+        html += `
+        <div style="background: var(--bg-input); border: 1px solid var(--border-color); border-radius: 12px; padding: 12px; margin-bottom: 8px;">
+            <div style="font-weight: 800; font-size: 14px; color: var(--warning); margin-bottom: 6px;">
+                <i class="fas fa-exclamation-circle"></i> Other / Day Not Set (${otherSlots.length})
+            </div>
+            ${otherListHtml}
+        </div>`;
+    }
+
+    html += `</div>`;
+
+    Swal.fire({
+        title: '<span style="color: var(--primary); font-weight: 900; font-size: 19px;"><i class="fas fa-calendar-week"></i> Weekly Batch Timetable</span>',
+        html: html,
+        showConfirmButton: true,
+        confirmButtonText: 'Close',
+        confirmButtonColor: '#ef4444',
+        width: '95%',
+        padding: '15px 10px',
+        background: 'var(--bg-card)',
+        color: 'var(--text-main)',
+        allowOutsideClick: false,
+        allowEscapeKey: false
+    });
 };
