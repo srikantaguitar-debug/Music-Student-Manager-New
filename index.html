@@ -498,13 +498,26 @@
 
         <div id="studentMgmt" class="tab-content">
             
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-<button class="btn-primary" onclick="exportAllStudentsPDF()" style="height: 36px; padding: 0 15px; font-size: 13px; border-radius: 6px; background-color: #3b82f6; color: white; border: none; box-shadow: 0 2px 4px rgba(59, 130, 246, 0.3);">
-        <i class="fas fa-file-pdf"></i> Student PDF
+           <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 14px 0; width: 100%; box-sizing: border-box;">
+
+    <!-- ১. Student PDF (এখানে আপনার আগের onclick="..." টা বসিয়ে দেবেন) -->
+    <button onclick="exportAllStudentsPDF()" style="width: 100%; min-height: 52px; padding: 8px 4px; margin: 0; border: none; border-radius: 10px; background: #3b82f6; color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; line-height: 1.2; box-shadow: 0 3px 6px rgba(0,0,0,0.2);">
+        <i class="fas fa-file-pdf" style="font-size: 16px;"></i>
+        <span>Student PDF</span>
     </button>
-    <button class="btn-info" onclick="openBulkMessageModal()" style="height: 36px; padding: 0 15px; font-size: 13px; border-radius: 6px;">
-        <i class="fas fa-bullhorn"></i> Send Notice
+
+    <!-- ২. Send Notice -->
+    <button onclick="openBulkMessageModal()" style="width: 100%; min-height: 52px; padding: 8px 4px; margin: 0; border: none; border-radius: 10px; background: #0ea5e9; color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; line-height: 1.2; box-shadow: 0 3px 6px rgba(0,0,0,0.2);">
+        <i class="fas fa-bullhorn" style="font-size: 16px;"></i>
+        <span>Send Notice</span>
     </button>
+
+    <!-- ৩. Weekly Timetable -->
+    <button onclick="window.openWeeklyTimetable()" style="width: 100%; min-height: 52px; padding: 8px 4px; margin: 0; border: none; border-radius: 10px; background: var(--primary); color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; line-height: 1.2; box-shadow: 0 3px 6px rgba(0,0,0,0.2);">
+        <i class="fas fa-calendar-week" style="font-size: 16px;"></i>
+        <span>Timetable</span>
+    </button>
+
 </div>
 
             <div class="dashboard-card" style="border-color: var(--info);">
@@ -545,6 +558,10 @@
         <option value="Female">Female</option>
         <option value="Other">Other</option>
     </select>
+</div>
+<div class="form-group">
+    <label for="studentNote">Note (Optional)</label>
+    <textarea id="studentNote" rows="2" placeholder="Additional remarks (If any)..."></textarea>
 </div>
                 </div>
                 
@@ -989,7 +1006,6 @@
                 <p><strong>Addr:</strong> <span id="modalAddress"></span></p>
                 <p><strong>DOB:</strong> <span id="modalDOB"></span></p>
             </div>
-            
             <button class="btn-info" id="btnViewSignature" style="width: 100%; margin-top: 10px; margin-bottom: 15px; background-color: #6366f1; border: none; padding: 10px; border-radius: 8px;">
                 <i class="fas fa-file-signature"></i> View Digital Signature
             </button>
@@ -1210,6 +1226,10 @@
         <option value="Female">Female</option>
         <option value="Other">Other</option>
     </select>
+</div>
+<div class="form-group">
+    <label for="editStudentNote">Note (Optional)</label>
+    <textarea id="editStudentNote" rows="2" placeholder="Additional remarks (If any)..."></textarea>
 </div>
             </div>
             
