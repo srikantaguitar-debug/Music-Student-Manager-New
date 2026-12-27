@@ -2420,6 +2420,28 @@ async function generateWelcomeNote(studentId) {
         }
     }
 
+// 🟢 Gender-এর ঠিক নিচে Note দেখানোর লজিক (Note থাকলেই শো হবে)
+    let noteRowEl = document.getElementById('modalStudentNoteRow');
+    if (!noteRowEl) {
+        const gRow = document.getElementById('modalGenderRow');
+        if (gRow) {
+            noteRowEl = document.createElement('div');
+            noteRowEl.id = 'modalStudentNoteRow';
+            noteRowEl.style.cssText = 'display:none; justify-content:space-between; align-items:flex-start; padding: 8px 0; border-bottom: 1px dashed var(--border-color); font-size: 13px; gap: 10px;';
+            noteRowEl.innerHTML = `<span style="font-weight:600; color:var(--text-muted); flex-shrink:0;"><i class="fas fa-sticky-note" style="color:var(--primary); margin-right:5px;"></i>Note:</span> <span id="modalStudentNote" style="font-weight:700; color:var(--text-main); text-align:right; word-break:break-word;"></span>`;
+            gRow.insertAdjacentElement('afterend', noteRowEl);
+        }
+    }
+    const noteSpanEl = document.getElementById('modalStudentNote');
+    if (noteRowEl && noteSpanEl) {
+        if (student.note && String(student.note).trim() !== '') {
+            noteSpanEl.textContent = student.note;
+            noteRowEl.style.display = 'flex';
+        } else {
+            noteSpanEl.textContent = '';
+            noteRowEl.style.display = 'none';
+        }
+    }
     let timeStr = (student.class_day || '') + ' ' + (student.class_time ? formatTime12H(student.class_time) : '');
     document.getElementById('wnTime').textContent = timeStr.trim();
     document.getElementById('wnFee').textContent = '₹' + (student.fee_amount || DEFAULT_FEE) + '/-';
@@ -2584,6 +2606,7 @@ async function addStudent() {
     const address = document.getElementById('address').value; 
     const dob = document.getElementById('studentDOB').value; 
     const gender = document.getElementById('studentGender') ? document.getElementById('studentGender').value : '';
+    const note = document.getElementById('studentNote') ? document.getElementById('studentNote').value.trim() : '';
 
     if (name.trim() === '') { 
         Swal.fire('Error', 'Name is required.', 'error'); 
@@ -2623,6 +2646,7 @@ async function addStudent() {
             <div><strong>Phone:</strong> ${phone || '-'}</div>
             <div><strong>Guardian:</strong> ${guardian || '-'}</div>
             <div><strong>Address:</strong> ${address || '-'}</div>
+            ${note ? `<div><strong>Note:</strong> ${note}</div>` : ''}
             <div><strong>Email:</strong> ${email || '-'}</div>
             <div><strong>DOB:</strong> ${dobDisplay}</div>
             <div><strong>Signature:</strong> ${sigDisplay}</div>
@@ -2662,6 +2686,7 @@ async function addStudent() {
             address, 
             dob: dob, 
             gender: gender,
+            note: note,
             photo: currentPhotoBase64, 
             student_signature: currentStudentSignature, 
             joining_date: new Date().toISOString().split('T')[0], 
@@ -2680,6 +2705,7 @@ async function addStudent() {
         document.getElementById('address').value = ''; 
         document.getElementById('studentDOB').value = '';
         if (document.getElementById('studentGender')) document.getElementById('studentGender').value = '';
+        if (document.getElementById('studentNote')) document.getElementById('studentNote').value = '';
         document.getElementById('studentDay').value = ''; 
         document.getElementById('studentTime').value = ''; 
         document.getElementById('photoPreview').style.display = 'none'; 
@@ -6549,6 +6575,7 @@ document.getElementById('modalFeeAmount').textContent = `₹${student.fee_amount
     
     document.getElementById('modalEmail').innerHTML = student.email ? `${student.email}` : 'N/A'; 
     document.getElementById('modalAddress').textContent = student.address || 'N/A'; 
+    
     // 🟢 Load Personal Notice in Modal
     const currentNotice = student.personal_notice || '';
     document.getElementById('currentNoticeDisplay').innerHTML = currentNotice ? `Current Notice: <span>${currentNotice}</span>` : 'No active notice.';
@@ -6577,6 +6604,29 @@ document.getElementById('modalFeeAmount').textContent = `₹${student.fee_amount
     }
     if (genderEl) {
         genderEl.textContent = student.gender || 'Not Set';
+    }
+    // 🟢 Gender-এর ঠিক নিচে Note দেখানোর লজিক (Note থাকলেই শো হবে)
+    const gRow = document.getElementById('modalGenderRow');
+    let noteRowEl = document.getElementById('modalStudentNoteRow');
+    if (!noteRowEl) {
+        noteRowEl = document.createElement('div');
+        noteRowEl.id = 'modalStudentNoteRow';
+        noteRowEl.style.cssText = 'display:none; justify-content:space-between; align-items:flex-start; padding: 8px 0; border-bottom: 1px dashed var(--border-color); font-size: 13px; gap: 10px;';
+        noteRowEl.innerHTML = `<span style="font-weight:600; color:var(--text-muted); flex-shrink:0;"><i class="fas fa-sticky-note" style="color:var(--primary); margin-right:5px;"></i>Note:</span> <span id="modalStudentNote" style="font-weight:600; color:var(--text-main); text-align:right; word-break:break-word;"></span>`;
+    }
+    if (gRow) {
+        gRow.insertAdjacentElement('afterend', noteRowEl);
+    }
+
+    const noteEl = document.getElementById('modalStudentNote');
+    if (noteEl && noteRowEl) {
+        if (student.note && String(student.note).trim() !== '') {
+            noteEl.textContent = student.note;
+            noteRowEl.style.display = 'flex';
+        } else {
+            noteEl.textContent = '';
+            noteRowEl.style.display = 'none';
+        }
     }
     
 // 🟢 FIX: Joining Date এর নিচে Total Active Duration যোগ করা হলো
@@ -9068,10 +9118,16 @@ function openEditStudentModal(id) {
     if (document.getElementById('editStudentGender')) {
     document.getElementById('editStudentGender').value = student.gender || '';
 }
+if (document.getElementById('editStudentNote')) {
+    document.getElementById('editStudentNote').value = student.note || '';
+}
     if (document.getElementById('editAltPhone')) document.getElementById('editAltPhone').value = student.altPhone || ''; // 🟢 NEW
     document.getElementById('editGuardianName').value = student.guardian || '';
     document.getElementById('editStudentEmail').value = student.email || '';
     document.getElementById('editAddress').value = student.address || '';
+    if (document.getElementById('editStudentNote')) {
+        document.getElementById('editStudentNote').value = student.note || '';
+    }
     document.getElementById('editStudentDOB').value = student.dob || '';
     document.getElementById('editAllowProfile').checked = student.allow_profile_view !== false; 
     
@@ -9125,6 +9181,9 @@ async function saveStudentChanges() {
     const gender = document.getElementById('editStudentGender')
     ? document.getElementById('editStudentGender').value
     : (students[studentIndex].gender || '');
+    const note = document.getElementById('editStudentNote')
+        ? document.getElementById('editStudentNote').value.trim()
+        : (students[studentIndex].note || '');
     const allowProfile = document.getElementById('editAllowProfile').checked;
     
     let allowPracticeLog = true;
@@ -9143,7 +9202,7 @@ async function saveStudentChanges() {
     students[studentIndex] = {
         ...students[studentIndex],
         name, class: className, class_day: day, class_time: time,
-        fee_amount: fee, fee_type: feeType, phone,altPhone: altPhone, guardian, email, address, dob, gender,// 🟢 NEW: fee_type সেভ হলো
+        fee_amount: fee, fee_type: feeType, phone, altPhone: altPhone, guardian, email, address, dob, gender, note,
         photo: finalPhoto,
         allow_profile_view: allowProfile,
         allow_practice_log: allowPracticeLog
@@ -12325,7 +12384,6 @@ window.exportDashboardPDF = function() {
     if (typeof window.addWatermarkAndSignatureToPdf === 'function') window.addWatermarkAndSignatureToPdf(doc); 
     doc.save(`Dashboard_Full_Report_${currentMonthStr}.pdf`); 
 };
-// 🟢 NEW: Sales Breakdown Report (Matching exact Screenshot Design)
 window.showSalesBreakdown = function(year, month) {
     let reportSales = salesDataArray.filter(s => {
         const sDate = new Date(s.date);
@@ -12343,7 +12401,7 @@ window.showSalesBreakdown = function(year, month) {
         return;
     }
 
-    let listHtml = '<div style="max-height: 70vh; overflow-y: auto; text-align: left; padding: 5px; background: #fffcf8;">';
+    let listHtml = '<div style="max-height: 70vh; overflow-y: auto; text-align: left; padding: 5px; background: transparent;">';
     let totalSales = 0;
     let totalDue = 0;
 
@@ -12353,7 +12411,6 @@ window.showSalesBreakdown = function(year, month) {
         
         const dateStr = new Date(sale.date).toLocaleDateString('en-IN', {day:'numeric', month:'short', year:'numeric'});
         
-        // 🟢 আইটেম লিস্টের সাথে Rate (দাম) অ্যাড করা হলো
         let itemsString = '';
         if (sale.cart && sale.cart.length > 0) {
             itemsString = sale.cart.map(c => `${c.name} (x${c.qty} - ₹${c.price})`).join(', ');
@@ -12361,67 +12418,63 @@ window.showSalesBreakdown = function(year, month) {
             itemsString = `${sale.item} (₹${sale.price})`;
         }
 
-        // 🟢 পেমেন্ট হিস্ট্রি (কিস্তি) অ্যাড করা হলো: Paid (Date) ₹Amount ফরম্যাটে
         let historyHtml = '';
         if (sale.paymentHistory && sale.paymentHistory.length > 0) {
-            historyHtml += `<div style="margin-top: 15px; border: 1px dashed #fca5a5; padding: 12px; border-radius: 8px; background: #fffaf5;">`;
+            historyHtml += `<div style="margin-top: 15px; border: 1px dashed var(--border-color); padding: 12px; border-radius: 8px; background: var(--bg-body);">`;
             sale.paymentHistory.forEach((hist) => {
                 const pDate = new Date(hist.date).toLocaleDateString('en-IN', {day:'numeric', month:'short', year:'numeric'});
                 historyHtml += `
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 4px;">
-                    <span style="color: #78350f; font-size: 14px;"><i class="fas fa-check-circle" style="color:#10b981; margin-right:5px;"></i>Paid (${pDate})</span>
-                    <strong style="color: #78350f; font-size: 14px;">₹${hist.amount}</strong>
+                    <span style="color: var(--text-main); font-size: 14px;"><i class="fas fa-check-circle" style="color:#10b981; margin-right:5px;"></i>Paid (${pDate})</span>
+                    <strong style="color: var(--text-main); font-size: 14px;">₹${hist.amount}</strong>
                 </div>`;
             });
             historyHtml += `</div>`;
         }
 
-        const dueBg = sale.due > 0 ? '#ecfdf5' : '#ecfdf5'; // Greenish bg for badge
-        const dueColor = sale.due > 0 ? '#10b981' : '#10b981';
-
         listHtml += `
-            <div style="background: #ffffff; padding: 20px; border-radius: 16px; margin-bottom: 15px; border: 1px solid #fed7aa; box-shadow: 0 4px 10px rgba(0,0,0,0.03);">
+            <div style="background: var(--bg-input); padding: 20px; border-radius: 16px; margin-bottom: 15px; border: 1px solid var(--border-color); box-shadow: 0 4px 10px rgba(0,0,0,0.05);">
 
                 <!-- Name -->
-                <h3 style="margin: 0 0 12px 0; color: #78350f; font-size: 18px; font-weight: 900;">${sale.studentName}</h3>
+                <h3 style="margin: 0 0 12px 0; color: var(--text-main); font-size: 18px; font-weight: 900; border-bottom: 1px solid var(--border-color); padding-bottom: 8px;">${sale.studentName}</h3>
 
                 <!-- Items and Date -->
-                <div style="font-size: 13px; color: #0ea5e9; line-height: 1.6; font-weight: 600;">
-                    ${itemsString} &nbsp;|&nbsp; <span style="color: #78350f;"><i class="far fa-calendar-alt" style="color:#ef4444;"></i> ${dateStr}</span>
+                <div style="font-size: 13px; color: var(--primary); line-height: 1.6; font-weight: 600;">
+                    ${itemsString} &nbsp;|&nbsp; <span style="color: var(--text-muted);"><i class="far fa-calendar-alt" style="color:#ef4444;"></i> ${dateStr}</span>
                 </div>
 
                 <!-- Payment History Box -->
                 ${historyHtml}
 
                 <!-- Totals -->
-                <div style="margin-top: 20px; font-size: 17px; font-weight: 900; color: #78350f;">
+                <div style="margin-top: 20px; font-size: 17px; font-weight: 900; color: var(--text-main);">
                     Total: ₹${sale.price}
                 </div>
 
-                <div style="margin-top: 15px; font-size: 15px; font-weight: 800; color: #10b981;">
+                <div style="margin-top: 12px; font-size: 15px; font-weight: 800; color: #10b981;">
                     Paid: ₹${sale.paid}
                 </div>
 
                 <div style="margin-top: 10px;">
-                    <span style="background: ${sale.due > 0 ? '#fee2e2' : '#ecfdf5'}; color: ${sale.due > 0 ? '#ef4444' : '#10b981'}; padding: 4px 10px; border-radius: 6px; font-size: 15px; font-weight: bold;">
+                    <span style="background: ${sale.due > 0 ? 'rgba(239, 68, 68, 0.15)' : 'rgba(16, 185, 129, 0.15)'}; color: ${sale.due > 0 ? '#ef4444' : '#10b981'}; padding: 4px 10px; border-radius: 6px; font-size: 15px; font-weight: bold;">
                         Due: ₹${sale.due}
                     </span>
                 </div>
 
-                <!-- Action Buttons (Compact & Centered inside the border) -->
-<div style="display: flex; gap: 6px; justify-content: space-evenly; align-items: center; margin-top: 15px; border-top: 1px dashed var(--border-color); padding-top: 15px; width: 100%; box-sizing: border-box;">
-    <button onclick="window.resendSaleReceipt(${sale.id})" title="Receipt" style="width: 32px; height: 32px; padding: 0; display: flex; align-items: center; justify-content: center; background:#8b5cf6; color:#fff; border:none; border-radius:6px; font-size:14px; box-shadow: 0 2px 4px rgba(139, 92, 246, 0.3); cursor:pointer; flex: 1; max-width: 35px;"><i class="fas fa-file-pdf"></i></button>
-    
-    <button onclick="window.editSaleRecord(${sale.id})" title="Edit" style="width: 32px; height: 32px; padding: 0; display: flex; align-items: center; justify-content: center; background:#f59e0b; color:#fff; border:none; border-radius:6px; font-size:14px; box-shadow: 0 2px 4px rgba(245, 158, 11, 0.3); cursor:pointer; flex: 1; max-width: 35px;"><i class="fas fa-edit"></i></button>
-    
-    <button onclick="window.deleteSaleRecord(${sale.id})" title="Delete" style="width: 32px; height: 32px; padding: 0; display: flex; align-items: center; justify-content: center; background:#ef4444; color:#fff; border:none; border-radius:6px; font-size:14px; box-shadow: 0 2px 4px rgba(239, 68, 68, 0.3); cursor:pointer; flex: 1; max-width: 35px;"><i class="fas fa-trash"></i></button>
-    
-    <button onclick="window.sendSaleWhatsApp(${sale.id})" title="WA" style="width: 32px; height: 32px; padding: 0; display: flex; align-items: center; justify-content: center; background:#25D366; color:#fff; border:none; border-radius:6px; font-size:16px; box-shadow: 0 2px 4px rgba(37, 211, 102, 0.3); cursor:pointer; flex: 1; max-width: 35px;"><i class="fab fa-whatsapp"></i></button>
-    
-    <button onclick="window.sendSaleSMS(${sale.id})" title="SMS" style="width: 32px; height: 32px; padding: 0; display: flex; align-items: center; justify-content: center; background:#0ea5e9; color:#fff; border:none; border-radius:6px; font-size:14px; box-shadow: 0 2px 4px rgba(14, 165, 233, 0.3); cursor:pointer; flex: 1; max-width: 35px;"><i class="fas fa-sms"></i></button>
-    
-    <button onclick="window.callBuyer(${sale.id})" title="Call" style="width: 32px; height: 32px; padding: 0; display: flex; align-items: center; justify-content: center; background:#059669; color:#fff; border:none; border-radius:6px; font-size:14px; box-shadow: 0 2px 4px rgba(5, 150, 105, 0.3); cursor:pointer; flex: 1; max-width: 35px;"><i class="fas fa-phone-alt"></i></button>
-</div>
+                <!-- Action Buttons -->
+                <div style="display: flex; gap: 6px; justify-content: space-evenly; align-items: center; margin-top: 15px; border-top: 1px dashed var(--border-color); padding-top: 15px; width: 100%; box-sizing: border-box;">
+                    <button onclick="window.resendSaleReceipt(${sale.id})" title="Receipt" style="width: 32px; height: 32px; padding: 0; display: flex; align-items: center; justify-content: center; background:#8b5cf6; color:#fff; border:none; border-radius:6px; font-size:14px; box-shadow: 0 2px 4px rgba(139, 92, 246, 0.3); cursor:pointer; flex: 1; max-width: 35px;"><i class="fas fa-file-pdf"></i></button>
+                    
+                    <button onclick="window.editSaleRecord(${sale.id})" title="Edit" style="width: 32px; height: 32px; padding: 0; display: flex; align-items: center; justify-content: center; background:#f59e0b; color:#fff; border:none; border-radius:6px; font-size:14px; box-shadow: 0 2px 4px rgba(245, 158, 11, 0.3); cursor:pointer; flex: 1; max-width: 35px;"><i class="fas fa-edit"></i></button>
+                    
+                    <button onclick="window.deleteSaleRecord(${sale.id})" title="Delete" style="width: 32px; height: 32px; padding: 0; display: flex; align-items: center; justify-content: center; background:#ef4444; color:#fff; border:none; border-radius:6px; font-size:14px; box-shadow: 0 2px 4px rgba(239, 68, 68, 0.3); cursor:pointer; flex: 1; max-width: 35px;"><i class="fas fa-trash"></i></button>
+                    
+                    <button onclick="window.sendSaleWhatsApp(${sale.id})" title="WA" style="width: 32px; height: 32px; padding: 0; display: flex; align-items: center; justify-content: center; background:#25D366; color:#fff; border:none; border-radius:6px; font-size:16px; box-shadow: 0 2px 4px rgba(37, 211, 102, 0.3); cursor:pointer; flex: 1; max-width: 35px;"><i class="fab fa-whatsapp"></i></button>
+                    
+                    <button onclick="window.sendSaleSMS(${sale.id})" title="SMS" style="width: 32px; height: 32px; padding: 0; display: flex; align-items: center; justify-content: center; background:#0ea5e9; color:#fff; border:none; border-radius:6px; font-size:14px; box-shadow: 0 2px 4px rgba(14, 165, 233, 0.3); cursor:pointer; flex: 1; max-width: 35px;"><i class="fas fa-sms"></i></button>
+                    
+                    <button onclick="window.callBuyer(${sale.id})" title="Call" style="width: 32px; height: 32px; padding: 0; display: flex; align-items: center; justify-content: center; background:#059669; color:#fff; border:none; border-radius:6px; font-size:14px; box-shadow: 0 2px 4px rgba(5, 150, 105, 0.3); cursor:pointer; flex: 1; max-width: 35px;"><i class="fas fa-phone-alt"></i></button>
+                </div>
 
             </div>
         `;
@@ -12429,11 +12482,11 @@ window.showSalesBreakdown = function(year, month) {
 
     listHtml += `
         <div style="display: flex; gap: 8px; margin-top: 10px;">
-            <div style="flex: 1; background: #e0f2fe; color: #0369a1; padding: 10px; border-radius: 8px; text-align: center; border: 1px solid #7dd3fc;">
+            <div style="flex: 1; background: rgba(14, 165, 233, 0.15); color: #0ea5e9; padding: 10px; border-radius: 8px; text-align: center; border: 1px solid rgba(14, 165, 233, 0.35);">
                 <div style="font-size:10px; font-weight:bold; text-transform:uppercase;">Total Sales</div>
                 <div style="font-size:16px; font-weight:900;">₹${totalSales}</div>
             </div>
-            <div style="flex: 1; background: #fff1f2; color: #e11d48; padding: 10px; border-radius: 8px; text-align: center; border: 1px solid #fda4af;">
+            <div style="flex: 1; background: rgba(239, 68, 68, 0.15); color: #ef4444; padding: 10px; border-radius: 8px; text-align: center; border: 1px solid rgba(239, 68, 68, 0.35);">
                 <div style="font-size:10px; font-weight:bold; text-transform:uppercase;">Total Due</div>
                 <div style="font-size:16px; font-weight:900;">₹${totalDue}</div>
             </div>
@@ -12441,14 +12494,16 @@ window.showSalesBreakdown = function(year, month) {
     </div>`;
 
     Swal.fire({
-        title: '<span style="color:#78350f; font-weight:900;">Sales History</span>',
+        title: '<span style="color: var(--primary); font-weight:900;">Sales History</span>',
         html: listHtml,
         showConfirmButton: true,
         confirmButtonText: 'Close',
         confirmButtonColor: '#ef4444',
         width: '95%',
         padding: '0 0 15px 0',
-        background: '#fffcf8'
+        background: 'var(--bg-card)',
+        color: 'var(--text-main)',
+        allowOutsideClick: false
     });
 };
 // 🟢 NEW: Profit Breakdown Report (Fixed Decimals & Added Due Display)
@@ -17478,7 +17533,7 @@ window.renderMissedClassResults = function() {
 
         if (!data.hasAnyRecord && data.scheduledTotal > 0) {
             html += `<div style="background:#fef3c7; color:#92400e; border:1px dashed #f59e0b; padding:10px; border-radius:10px; font-size:12px; font-weight:700; text-align:center; margin-bottom:10px;">
-                ⚠️ এই তারিখে কোনো Present / Absent / Note এন্ট্রি পাওয়া যায়নি (ছুটি বা ক্লাস বন্ধ থাকতে পারে)।
+                ⚠️ No Present / Absent / Note entry was found for this date.
             </div>`;
         }
 
