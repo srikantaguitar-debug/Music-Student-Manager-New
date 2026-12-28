@@ -7265,22 +7265,27 @@ function showAttendanceList(type) {
     document.getElementById('classStudentsModal').style.display = 'flex';
 }
 
-// ==========================================
-// NEW FEATURES FOR INDEX 17 (BULK MSG & QR)
-// ==========================================
-
 function openBulkMessageModal() {
-    document.getElementById('bulkMsgFilter').value = 'All';
-    document.getElementById('bulkMsgText').value = '';
+    if (document.getElementById('bulkMsgFilter')) {
+        document.getElementById('bulkMsgFilter').value = 'All';
+    }
+    if (document.getElementById('bulkMsgText')) {
+        document.getElementById('bulkMsgText').value = '';
+    }
     if (document.getElementById('bulkMsgDate')) {
         document.getElementById('bulkMsgDate').value = '';
     }
-    if (document.getElementById('bulkDateInfo')) {
-        document.getElementById('bulkDateInfo').style.display = 'none';
+    if (document.getElementById('waBulkList')) {
+        document.getElementById('waBulkList').style.display = 'none';
     }
-    document.getElementById('waBulkList').style.display = 'none';
-    document.getElementById('bulkMsgModal').style.display = 'flex';
+    if (document.getElementById('bulkMsgModal')) {
+        document.getElementById('bulkMsgModal').style.display = 'flex';
+    }
+    if (typeof window.onBulkBatchManualChange === 'function') {
+        window.onBulkBatchManualChange();
+    }
 }
+
 // 🟢 তারিখ সিলেক্ট করলে অটোমেটিক ওই দিনের ব্যাচ, স্টুডেন্ট সংখ্যা ও ক্লিক করলে ছবি-সহ লিস্ট দেখানো
 window.onBulkDateChange = function() {
     const dateInput = document.getElementById('bulkMsgDate');
@@ -7312,7 +7317,7 @@ window.onBulkDateChange = function() {
     // ওই দিন কতজন Active Student আছে তা গোনা
     const count = students.filter(s => {
         const isActive = typeof isStudentCurrentlyActive === 'function' ? isStudentCurrentlyActive(s) : true;
-        return isActive && (s.class_day || '').trim().toLowerCase() === dayName.toLowerCase();
+        return isActive && String(s.class_day || '').trim().toLowerCase() === dayName.toLowerCase();
     }).length;
 
     // তথ্য দেখানো এবং ক্লিকেবল করা
@@ -7324,7 +7329,7 @@ window.onBulkDateChange = function() {
         infoEl.style.border = '1px solid rgba(16, 185, 129, 0.35)';
         infoEl.innerHTML = `
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                <span><i class="fas fa-check-circle"></i> ${formattedDate} (${dayName}) — ${count} জন Active Student সিলেক্ট হয়েছে</span>
+                <span><i class="fas fa-check-circle"></i> ${formattedDate} (${dayName}) — ${count} জন Active Student সিলেক্ট হয়েছে</span>
                 <span style="font-size:11px; background:#10b981; color:#fff; padding:2px 7px; border-radius:12px; flex-shrink:0;">View <i class="fas fa-eye"></i></span>
             </div>`;
         infoEl.onclick = function() {
@@ -7345,23 +7350,147 @@ window.onBulkDateChange = function() {
     if (waList) waList.style.display = 'none';
 };
 
-// 🟢 Date ক্লিয়ার করার বাটন
+// 🟢 Date ক্লিয়ার করার বাটন
 window.clearBulkDate = function() {
     const dateInput = document.getElementById('bulkMsgDate');
     const filterEl = document.getElementById('bulkMsgFilter');
-    const infoEl = document.getElementById('bulkDateInfo');
     if (dateInput) dateInput.value = '';
     if (filterEl) filterEl.value = 'All';
-    if (infoEl) infoEl.style.display = 'none';
+
+    if (typeof window.onBulkBatchManualChange === 'function') {
+        window.onBulkBatchManualChange();
+    } else {
+        const infoEl = document.getElementById('bulkDateInfo');
+        if (infoEl) {
+            infoEl.style.display = 'none';
+            infoEl.onclick = null;
+        }
+    }
+
+    const waList = document.getElementById('waBulkList');
+    if (waList) waList.style.display = 'none';
 };
 
-// 🟢 ম্যানুয়ালি ব্যাচ বদলালে Date ক্লিয়ার করা
+// 🟢 Select Target Batch ড্রপডাউন থেকে দিন বদলালে ওই ব্যাচের স্টুডেন্ট সংখ্যা ও View বাটন দেখানো
 window.onBulkBatchManualChange = function() {
     const dateInput = document.getElementById('bulkMsgDate');
+    const filterEl = document.getElementById('bulkMsgFilter');
     const infoEl = document.getElementById('bulkDateInfo');
+    if (!filterEl || !infoEl) return;
+
+    // ম্যানুয়ালি বার বদলালে আগে সিলেক্ট করা তারিখ ক্লিয়ার হয়ে যাবে
     if (dateInput) dateInput.value = '';
-    if (infoEl) infoEl.style.display = 'none';
+
+    const selectedVal = String(filterEl.value || '').trim();
+    const isAll = selectedVal.toLowerCase() === 'all';
+
+    const activeStudents = students.filter(s =>
+        typeof isStudentCurrentlyActive === 'function' ? isStudentCurrentlyActive(s) : true
+    );
+    const matchedStudents = isAll
+        ? activeStudents
+        : activeStudents.filter(s => String(s.class_day || '').trim().toLowerCase() === selectedVal.toLowerCase());
+
+    const count = matchedStudents.length;
+    const labelText = isAll ? 'All Active Students' : `${selectedVal} Batch`;
+
+    infoEl.style.display = 'block';
+    if (count > 0) {
+        infoEl.style.background = 'rgba(16, 185, 129, 0.14)';
+        infoEl.style.color = '#10b981';
+        infoEl.style.cursor = 'pointer';
+        infoEl.style.border = '1px solid rgba(16, 185, 129, 0.35)';
+        infoEl.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <span><i class="fas fa-check-circle"></i> ${labelText} — ${count} জন Active Student সিলেক্ট হয়েছে</span>
+                <span style="font-size:11px; background:#10b981; color:#fff; padding:2px 7px; border-radius:12px; flex-shrink:0;">View <i class="fas fa-eye"></i></span>
+            </div>`;
+        infoEl.onclick = function() {
+            if (isAll) {
+                window.openAllActiveStudentsPhotoPopup();
+            } else if (typeof window.openDayStudentsPhotoPopup === 'function') {
+                window.openDayStudentsPhotoPopup(selectedVal);
+            }
+        };
+    } else {
+        infoEl.style.background = 'rgba(239, 68, 68, 0.14)';
+        infoEl.style.color = '#ef4444';
+        infoEl.style.cursor = 'default';
+        infoEl.style.border = '1px solid rgba(239, 68, 68, 0.35)';
+        infoEl.innerHTML = `<i class="fas fa-exclamation-circle"></i> ${labelText} — এই ব্যাচে কোনো Active Student নেই`;
+        infoEl.onclick = null;
+    }
+
+    // আগের WhatsApp লিস্ট খোলা থাকলে হাইড করা
+    const waList = document.getElementById('waBulkList');
+    if (waList) waList.style.display = 'none';
 };
+
+// 🟢 "All Active Students" সিলেক্ট থাকলে ছবি-সহ সব স্টুডেন্টের লিস্ট পপ-আপ
+window.openAllActiveStudentsPhotoPopup = function() {
+    const activeStudents = students
+        .filter(s => typeof isStudentCurrentlyActive === 'function' ? isStudentCurrentlyActive(s) : true)
+        .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+
+    if (activeStudents.length === 0) return;
+
+    const existing = document.getElementById('timetableDayPhotoModal');
+    if (existing) existing.remove();
+
+    const escapeHtml = str => String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+    const cardsHtml = activeStudents.map(st => {
+        const displayTime = (st.class_time && typeof formatTime12H === 'function')
+            ? formatTime12H(st.class_time)
+            : (st.class_time || 'Time Not Set');
+        const safeName = escapeHtml(st.name || 'Student');
+        const initial = escapeHtml(String(st.name || '?').trim().charAt(0).toUpperCase());
+
+        const photoHtml = st.photo
+            ? `<img src="${escapeHtml(st.photo)}" alt="${safeName}" style="width:48px; height:48px; border-radius:50%; object-fit:cover; border:2px solid var(--primary); flex-shrink:0;" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='flex';"><div style="width:48px; height:48px; border-radius:50%; background:var(--primary); color:#fff; display:none; align-items:center; justify-content:center; font-weight:800; font-size:18px; flex-shrink:0;">${initial}</div>`
+            : `<div style="width:48px; height:48px; border-radius:50%; background:var(--primary); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:18px; flex-shrink:0;">${initial}</div>`;
+
+        return `
+        <div onclick="window.openStudentProfileFromTimetable(${st.id})" style="display:flex; align-items:center; gap:12px; background:var(--bg-input); border:1px solid var(--border-color); border-radius:12px; padding:10px 12px; margin-bottom:10px; cursor:pointer;">
+            ${photoHtml}
+            <div style="flex:1; min-width:0; text-align:left;">
+                <div style="font-weight:800; font-size:14px; color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${safeName}</div>
+                <div style="font-size:12px; color:var(--primary); font-weight:600; margin-top:2px;">🎵 ${escapeHtml(st.class || 'Music Class')}</div>
+                <div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;"><i class="far fa-calendar-alt"></i> ${escapeHtml(st.class_day || 'No Day')} • ${escapeHtml(displayTime)}</div>
+            </div>
+            <i class="fas fa-chevron-right" style="color:var(--text-muted); font-size:13px;"></i>
+        </div>`;
+    }).join('');
+
+    const overlay = document.createElement('div');
+    overlay.id = 'timetableDayPhotoModal';
+    overlay.style.cssText = 'position:fixed; inset:0; background:rgba(0,0,0,0.72); z-index:20000; display:flex; align-items:center; justify-content:center; padding:14px; box-sizing:border-box;';
+
+    overlay.innerHTML = `
+        <div style="width:100%; max-width:420px; background:var(--bg-card); color:var(--text-main); border:1px solid var(--border-color); border-radius:16px; padding:16px; box-shadow:0 10px 30px rgba(0,0,0,0.4); box-sizing:border-box;">
+            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px dashed var(--border-color); padding-bottom:10px; margin-bottom:12px;">
+                <h3 style="margin:0; font-size:17px; font-weight:900; color:var(--primary);">
+                    <i class="fas fa-users" style="margin-right:6px;"></i>All Active (${activeStudents.length} Students)
+                </h3>
+                <button onclick="document.getElementById('timetableDayPhotoModal').remove()" style="background:rgba(239,68,68,0.15); color:#ef4444; border:none; width:30px; height:30px; border-radius:50%; font-size:16px; font-weight:800; cursor:pointer; display:flex; align-items:center; justify-content:center;">&times;</button>
+            </div>
+            <div style="max-height:62vh; overflow-y:auto; padding-right:2px;">
+                ${cardsHtml}
+            </div>
+            <div style="margin-top:12px; text-align:center;">
+                <button onclick="document.getElementById('timetableDayPhotoModal').remove()" style="background:#ef4444; color:#fff; border:none; padding:9px 26px; border-radius:8px; font-size:14px; font-weight:700; cursor:pointer;">Close</button>
+            </div>
+        </div>
+    `;
+
+    document.body.appendChild(overlay);
+};
+
+// 🟢 WhatsApp বাটনে Sent মার্ক (ছবি ও নাম অটুট থাকবে)
 window.markBulkWaSent = function(el) {
     el.style.background = '#475569';
     el.style.opacity = '0.9';
@@ -7373,102 +7502,124 @@ window.markBulkWaSent = function(el) {
     }
 };
 
-function sendBulkMsg(type) {
-    const filter = document.getElementById('bulkMsgFilter').value;
-    const text = document.getElementById('bulkMsgText').value.trim();
-    if (!text) {
-        Swal.fire('Error', 'Message cannot be empty', 'error');
-        return;
-    }
+// 🟢 Safe Bulk SMS ও WhatsApp লিস্ট ফাংশন (Alt Phone + ছবি সহ)
+window.sendBulkMsg = function(type) {
+    try {
+        const filterEl = document.getElementById('bulkMsgFilter');
+        const textEl = document.getElementById('bulkMsgText');
+        const filter = String(filterEl ? filterEl.value : 'All').trim();
+        const text = String(textEl ? textEl.value : '').trim();
 
-    let targetStudents = students.filter(s => isStudentCurrentlyActive(s));
-    if (filter !== 'All') {
-        targetStudents = targetStudents.filter(s => s.class_day === filter);
-    }
-
-    if (targetStudents.length === 0) {
-        Swal.fire('Info', 'No active students found for this batch.', 'info');
-        return;
-    }
-
-    if (type === 'sms') {
-        let phoneList = [];
-        targetStudents.forEach(s => {
-            const p1 = (s.phone || '').trim();
-            const p2 = (s.altPhone || '').trim();
-            if (p1) phoneList.push(p1);
-            if (p2 && p2 !== p1) phoneList.push(p2);
-        });
-
-        let phones = phoneList.join(',');
-        if (phones) {
-            window.open(`sms:${phones}?body=${encodeURIComponent(text)}`, '_self');
-        } else {
-            Swal.fire('Error', 'No valid phone numbers found.', 'error');
+        if (!text) {
+            Swal.fire({ icon: 'error', title: 'Error', text: 'Message cannot be empty' });
+            return;
         }
-    } else if (type === 'wa') {
-        const waList = document.getElementById('waBulkList');
-        let listHtml = '<h4 style="margin:0 0 10px 0; font-size:14px; color:var(--text-muted);">Click below to send WhatsApp messages:</h4>';
-        let addedCount = 0;
 
-        const escapeHtml = str => String(str || '')
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;');
+        let targetStudents = students.filter(s =>
+            typeof isStudentCurrentlyActive === 'function' ? isStudentCurrentlyActive(s) : true
+        );
 
-        targetStudents.forEach(s => {
-            const p1 = (s.phone || '').trim();
-            const p2 = (s.altPhone || '').trim();
-            const numbers = [];
+        if (filter.toLowerCase() !== 'all') {
+            targetStudents = targetStudents.filter(s =>
+                String(s.class_day || '').trim().toLowerCase() === filter.toLowerCase()
+            );
+        }
 
-            if (p1 && p2 && p1 !== p2) {
-                numbers.push({ phone: p1, label: `${s.name} (Primary)` });
-                numbers.push({ phone: p2, label: `${s.name} (Alt)` });
-            } else if (p1) {
-                numbers.push({ phone: p1, label: s.name });
-            } else if (p2) {
-                numbers.push({ phone: p2, label: `${s.name} (Alt)` });
+        if (targetStudents.length === 0) {
+            Swal.fire({ icon: 'info', title: 'Info', text: 'No active students found for this batch.' });
+            return;
+        }
+
+        const toWaDigits = num => {
+            let digits = String(num || '').replace(/[^0-9]/g, '');
+            if (digits.length === 10) digits = '91' + digits;
+            return digits;
+        };
+
+        if (type === 'sms') {
+            const phoneList = [];
+            targetStudents.forEach(s => {
+                const p1 = String(s.phone || '').replace(/[^0-9+]/g, '');
+                const p2 = String(s.altPhone || '').replace(/[^0-9+]/g, '');
+                if (p1) phoneList.push(p1);
+                if (p2 && toWaDigits(p2) !== toWaDigits(p1)) phoneList.push(p2);
+            });
+
+            const phones = phoneList.join(',');
+            if (phones) {
+                window.open(`sms:${phones}?body=${encodeURIComponent(text)}`, '_self');
+            } else {
+                Swal.fire({ icon: 'error', title: 'Error', text: 'No valid phone numbers found.' });
+            }
+        } else if (type === 'wa') {
+            const waList = document.getElementById('waBulkList');
+            if (!waList) {
+                Swal.fire({ icon: 'error', title: 'Error', text: 'waBulkList পাওয়া যায়নি (index.html চেক করুন)' });
+                return;
             }
 
-            const initialLetter = escapeHtml((s.name || '?').trim().charAt(0).toUpperCase());
-            const safeName = escapeHtml(s.name || 'Student');
-            const avatarHtml = s.photo
-                ? `<img src="${escapeHtml(s.photo)}" alt="${safeName}" style="width:36px; height:36px; border-radius:50%; object-fit:cover; border:2px solid #ffffff; flex-shrink:0; background:#ffffff;" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='flex';"><div style="width:36px; height:36px; border-radius:50%; background:rgba(255,255,255,0.25); border:2px solid #ffffff; color:#ffffff; display:none; align-items:center; justify-content:center; font-weight:800; font-size:15px; flex-shrink:0;">${initialLetter}</div>`
-                : `<div style="width:36px; height:36px; border-radius:50%; background:rgba(255,255,255,0.25); border:2px solid #ffffff; color:#ffffff; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:15px; flex-shrink:0;">${initialLetter}</div>`;
+            let listHtml = '<h4 style="margin:0 0 10px 0; font-size:14px; color:var(--text-muted);">Click below to send WhatsApp messages:</h4>';
+            let addedCount = 0;
 
-            numbers.forEach(item => {
-                let cleanPhone = item.phone.replace(/[^0-9]/g, '');
-                if (cleanPhone.length === 10) cleanPhone = '91' + cleanPhone;
-                if (!cleanPhone) return;
+            const escapeHtml = str => String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
 
-                const link = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`;
-                const safeLabel = escapeHtml(item.label);
+            targetStudents.forEach(s => {
+                const wa1 = toWaDigits(s.phone);
+                const wa2 = toWaDigits(s.altPhone);
+                const numbers = [];
 
-                listHtml += `
-                    <div style="margin-bottom:8px; width:100%; box-sizing:border-box;">
-                        <a href="${link}" target="_blank" onclick="window.markBulkWaSent(this)" class="btn-whatsapp" style="text-decoration:none; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 12px; width:100%; max-width:100%; margin:0; border-radius:10px; font-size:14px; font-weight:700; color:#ffffff; background:#25D366; box-sizing:border-box; overflow:hidden; transition:0.2s;">
-                            <div style="display:flex; align-items:center; gap:10px; min-width:0; flex:1; text-align:left;">
-                                ${avatarHtml}
-                                <span style="color:#ffffff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:14px;">${safeLabel}</span>
-                            </div>
-                            <span class="wa-status-badge" style="display:inline-flex; align-items:center; gap:4px; background:rgba(255,255,255,0.22); color:#ffffff; padding:4px 10px; border-radius:20px; font-size:12px; font-weight:700; flex-shrink:0;">
-                                <i class="fab fa-whatsapp"></i> Send
-                            </span>
-                        </a>
-                    </div>`;
-                addedCount++;
+                if (wa1 && wa2 && wa1 !== wa2) {
+                    numbers.push({ waDigits: wa1, label: `${s.name || 'Student'} (Primary)` });
+                    numbers.push({ waDigits: wa2, label: `${s.name || 'Student'} (Alt)` });
+                } else if (wa1) {
+                    numbers.push({ waDigits: wa1, label: s.name || 'Student' });
+                } else if (wa2) {
+                    numbers.push({ waDigits: wa2, label: `${s.name || 'Student'} (Alt)` });
+                }
+
+                const safeName = escapeHtml(s.name || 'Student');
+                const initialLetter = escapeHtml(String(s.name || '?').trim().charAt(0).toUpperCase());
+                const avatarHtml = s.photo
+                    ? `<img src="${escapeHtml(s.photo)}" alt="${safeName}" style="width:36px; height:36px; border-radius:50%; object-fit:cover; border:2px solid #ffffff; flex-shrink:0; background:#ffffff;" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='flex';"><div style="width:36px; height:36px; border-radius:50%; background:rgba(255,255,255,0.25); border:2px solid #ffffff; color:#ffffff; display:none; align-items:center; justify-content:center; font-weight:800; font-size:15px; flex-shrink:0;">${initialLetter}</div>`
+                    : `<div style="width:36px; height:36px; border-radius:50%; background:rgba(255,255,255,0.25); border:2px solid #ffffff; color:#ffffff; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:15px; flex-shrink:0;">${initialLetter}</div>`;
+
+                numbers.forEach(item => {
+                    const link = `https://wa.me/${item.waDigits}?text=${encodeURIComponent(text)}`;
+                    const safeLabel = escapeHtml(item.label);
+
+                    listHtml += `
+                        <div style="margin-bottom:8px; width:100%; box-sizing:border-box;">
+                            <a href="${link}" target="_blank" onclick="window.markBulkWaSent(this)" class="btn-whatsapp" style="text-decoration:none; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 12px; width:100%; max-width:100%; margin:0; border-radius:10px; font-size:14px; font-weight:700; color:#ffffff; background:#25D366; box-sizing:border-box; overflow:hidden; transition:0.2s;">
+                                <div style="display:flex; align-items:center; gap:10px; min-width:0; flex:1; text-align:left;">
+                                    ${avatarHtml}
+                                    <span style="color:#ffffff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:14px;">${safeLabel}</span>
+                                </div>
+                                <span class="wa-status-badge" style="display:inline-flex; align-items:center; gap:4px; background:rgba(255,255,255,0.22); color:#ffffff; padding:4px 10px; border-radius:20px; font-size:12px; font-weight:700; flex-shrink:0;">
+                                    <i class="fab fa-whatsapp"></i> Send
+                                </span>
+                            </a>
+                        </div>`;
+                    addedCount++;
+                });
             });
-        });
 
-        if (addedCount === 0) {
-            listHtml += '<p style="color:var(--danger); font-size:13px;">No valid phone numbers found.</p>';
+            if (addedCount === 0) {
+                listHtml += '<p style="color:var(--danger); font-size:13px;">No valid phone numbers found.</p>';
+            }
+
+            waList.innerHTML = listHtml;
+            waList.style.display = 'block';
+            waList.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
-        waList.innerHTML = listHtml;
-        waList.style.display = 'block';
+    } catch (err) {
+        console.error('sendBulkMsg error:', err);
+        Swal.fire({ icon: 'error', title: 'Error', text: err.message });
     }
-}
-
+};
 function shareQRCode(studentId) {
     const student = students.find(s => s.id === studentId);
     if(!student) return;
