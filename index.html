@@ -1119,6 +1119,19 @@
                     <option value="Friday">Friday Batch</option>
                     <option value="Saturday">Saturday Batch</option>
                 </select>
+                <!-- 🟢 Date সিলেক্ট করে ওই দিনের ব্যাচ টার্গেট করার অপশন -->
+<div style="margin: 12px 0; text-align: left;">
+    <label for="bulkMsgDate" style="display: block; font-size: 13px; font-weight: 700; color: var(--text-muted); margin-bottom: 6px;">
+        <i class="far fa-calendar-alt" style="color: var(--primary); margin-right: 4px;"></i> Or Select Specific Date
+    </label>
+    <div style="display: flex; gap: 8px; align-items: center;">
+        <input type="date" id="bulkMsgDate" onchange="window.onBulkDateChange()" style="flex: 1; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border-color); background: var(--bg-input); color: var(--text-main); font-size: 14px; font-weight: 600; outline: none; box-sizing: border-box;">
+        <button type="button" onclick="window.clearBulkDate()" title="Clear Date" style="padding: 10px 12px; border-radius: 10px; border: none; background: rgba(239, 68, 68, 0.15); color: #ef4444; font-weight: 800; cursor: pointer; font-size: 13px;">
+            <i class="fas fa-times"></i>
+        </button>
+    </div>
+    <div id="bulkDateInfo" style="display: none; margin-top: 6px; padding: 7px 10px; border-radius: 8px; font-size: 12.5px; font-weight: 700;"></div>
+</div>
             </div>
             
             <div class="form-group">
