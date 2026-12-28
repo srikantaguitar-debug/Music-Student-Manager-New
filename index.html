@@ -1109,7 +1109,7 @@
             
             <div class="form-group">
                 <label style="font-size: 13px; font-weight: 600;">Select Target Batch</label>
-                <select id="bulkMsgFilter" style="padding: 12px; font-size: 14px; border-radius: 8px;">
+                <select id="bulkMsgFilter" onchange="window.onBulkBatchManualChange()">
                     <option value="All">All Active Students</option>
                     <option value="Sunday">Sunday Batch</option>
                     <option value="Monday">Monday Batch</option>
