@@ -3317,32 +3317,18 @@ function showFeeBreakdown(type, specificMonth = null, activeOnly = false) {
         });
     }
     
-    document.getElementById('classStudentsTitle').textContent = type === 'collected' ? `Paid Students (${formatMonthYear(selectedMonth)})` : `Due Students (${formatMonthYear(selectedMonth)})`;
-    const tableBody = document.querySelector('#classStudentsTable tbody');
-    const tableHead = document.querySelector('#classStudentsTable thead tr');
-    
-    tableHead.innerHTML = '<th>ID</th><th>Student</th><th>Contact</th>';
-    tableBody.innerHTML = '';
-    
-    if(list.length === 0) {
-        tableBody.innerHTML = '<tr><td colspan="3" style="text-align:center; padding:20px;">No students found.</td></tr>';
-    } else {
-        list.forEach(s => {
-            const feeRecord = fees[selectedMonth]?.[s.id];
-            let info = '';
-            if(type === 'collected') {
-                info = `<br><span style="font-size:10px; color:green;">₹${feeRecord.amount} on ${new Date(feeRecord.date).toLocaleDateString()}</span>`;
-            } else {
-                // 🟢 FIX: Accurate Due Amount Calculation
-                const totalDueMonths = getDueMonthsList(s.id).length;
-                const dueAmt = window.getCalculatedDueAmount(s, selectedMonth);
-                info = `<br><span style="font-size:10px; color:red;">Due: ₹${dueAmt} (${totalDueMonths} Months Pending)</span>`;
-            }
-            
-            tableBody.innerHTML += `<tr><td>${s.serial_no}</td><td>${getStudentHtml(s)}${info}</td><td>${type === 'due' ? getContactButtons(s.id, selectedMonth) : getAllContactButtons(s)}</td></tr>`;
-        });
-    }
-    document.getElementById('classStudentsModal').style.display = 'flex';
+    const cards = list.map(s => {
+        const paid = type === 'collected';
+        const rec = fees[selectedMonth]?.[s.id];
+        const info = paid
+            ? `₹${rec.amount} on ${new Date(rec.date).toLocaleDateString('en-IN')}`
+            : `Due: ₹${window.getCalculatedDueAmount(s, selectedMonth)} (${getDueMonthsList(s.id).length} Months Pending)`;
+        return buildFeeCardHtml(s, paid, info, type === 'due' ? getContactButtons(s.id, selectedMonth) : getAllContactButtons(s));
+    });
+    showCardsPopup(type === 'collected' ? 'Paid Students' : 'Due Students',
+        type === 'collected' ? 'var(--success, #10b981)' : 'var(--danger, #ef4444)',
+        type === 'collected' ? 'fa-user-check' : 'fa-user-clock',
+        formatMonthYear(selectedMonth), cards);
 }
 
 function showClassStudents(className) { 
@@ -3367,16 +3353,17 @@ function showClassStudents(className) {
     document.getElementById('classStudentsModal').style.display = 'flex'; 
 }
 
-function showCategoryList(type) { 
-    const list = students.filter(s => type === 'active' ? isStudentCurrentlyActive(s) : !isStudentCurrentlyActive(s)); 
-    document.getElementById('classStudentsTitle').textContent = type === 'active' ? 'Active Students' : 'Inactive Students'; 
-    const tableBody = document.querySelector('#classStudentsTable tbody'); 
-    const tableHead = document.querySelector('#classStudentsTable thead tr');
-    tableHead.innerHTML = '<th>ID</th><th>Student</th><th>Contact</th>'; 
-    tableBody.innerHTML = ''; 
-    if(list.length === 0) { tableBody.innerHTML = '<tr><td colspan="3" style="text-align:center; padding:20px;">No students found.</td></tr>'; } 
-    else { list.forEach(s => { tableBody.innerHTML += `<tr><td>${s.serial_no}</td><td>${getStudentHtml(s)}</td><td>${getAllContactButtons(s)}</td></tr>`; }); } 
-    document.getElementById('classStudentsModal').style.display = 'flex'; 
+function showCategoryList(type) {
+    const list = students.filter(s => type === 'total' || (type === 'active') === !!isStudentCurrentlyActive(s));
+    const cards = list.map(s => {
+        const active = !!isStudentCurrentlyActive(s);
+        const time = s.class_time && typeof formatTime12H === 'function' ? formatTime12H(s.class_time) : (s.class_time || '');
+        const info = `<i class="fas fa-phone-alt"></i> ${missedEscHtml([s.phone, s.altPhone].filter(Boolean).join(', ') || 'N/A')}<br><i class="far fa-calendar-alt"></i> ${missedEscHtml(s.class_day || 'N/A')} • <i class="far fa-clock"></i> ${missedEscHtml(time || 'N/A')}`;
+        return buildFeeCardHtml(s, active, info, getAllContactButtons(s), active ? 'ACTIVE' : 'INACTIVE');
+    });
+    const title = { active: 'Active Students', inactive: 'Inactive Students', total: 'Total Students' }[type];
+    const color = type === 'inactive' ? 'var(--danger, #ef4444)' : 'var(--success, #10b981)';
+    showCardsPopup(title, color, 'fa-users', 'Student List', cards);
 }
 
 function checkBirthday(dobString) { if (!dobString) return false; const today = new Date(); const dob = new Date(dobString); return today.getDate() === dob.getDate() && today.getMonth() === dob.getMonth(); }
@@ -6814,22 +6801,26 @@ function showAttendanceList(type) {
         });
     }
 
-    document.getElementById('classStudentsTitle').textContent = title;
-    const tableBody = document.querySelector('#classStudentsTable tbody');
-    const tableHead = document.querySelector('#classStudentsTable thead tr');
-
-    tableHead.innerHTML = '<th>ID</th><th>Student</th><th>Contact</th>';
-    tableBody.innerHTML = '';
-
-    if(list.length === 0) {
-        tableBody.innerHTML = '<tr><td colspan="3" style="text-align:center; padding:20px;">No students found.</td></tr>';
-    } else {
-        list.forEach(s => {
-            tableBody.innerHTML += `<tr><td>${s.serial_no}</td><td>${getStudentHtml(s)}</td><td>${getAllContactButtons(s)}</td></tr>`;
-        });
-    }
-    
-    document.getElementById('classStudentsModal').style.display = 'flex';
+    const dt = missedParseLocalYMD(date);
+    const dayName = dt ? window.MISSED_WEEKDAYS[dt.getDay()] : '';
+    const cards = list.map(st => {
+        const entry = attendance[date]?.[st.id];
+        const isObj = typeof entry === 'object' && entry !== null;
+        const status = isObj ? entry.status : entry;
+        return buildMissedStudentCardHtml({
+            student: st,
+            showDetails: true,
+            status: (status === 'present' || status === 'absent') ? status : 'unmarked',
+            note: isObj ? (entry.note || '') : '',
+            isScheduled: String(st.class_day || '').includes(dayName)
+        }, date);
+    });
+    const look = {
+        total: ['Total Students', 'var(--primary, #4f46e5)', 'fa-users'],
+        present: ['Present Students', 'var(--success, #10b981)', 'fa-user-check'],
+        absent: ['Absent Students', 'var(--danger, #ef4444)', 'fa-user-times']
+    }[type];
+    showCardsPopup(look[0], look[1], look[2], `${missedFormatDateIN(date)} (${dayName})`, cards);
 }
 
 function openBulkMessageModal() {
@@ -13304,7 +13295,7 @@ window.renderDashboard = function() {
     const activeStudents = students.filter(s => isStudentCurrentlyActive(s)); 
     const statsSummary = document.getElementById('studentStatsSummary');
     if(statsSummary) {
-        statsSummary.innerHTML = `<div class="clickable-stat" onclick="showCategoryList('active')"><h4>Active</h4><p class="summary-collected">${activeStudents.length}</p></div><div class="clickable-stat" onclick="showCategoryList('inactive')"><h4>Inactive</h4><p class="summary-due">${students.length - activeStudents.length}</p></div><div><h4>Total</h4><p class="summary-total" style="color:var(--text-main);">${students.length}</p></div>`; 
+        statsSummary.innerHTML = `<div class="clickable-stat" onclick="showCategoryList('active')"><h4>Active</h4><p class="summary-collected">${activeStudents.length}</p></div><div class="clickable-stat" onclick="showCategoryList('inactive')"><h4>Inactive</h4><p class="summary-due">${students.length - activeStudents.length}</p></div><div class="clickable-stat" onclick="showCategoryList('total')"><h4>Total</h4><p class="summary-total" style="color:var(--text-main);">${students.length}</p></div>`; 
     }
 
     // 🟢 Add Exam Rankings Button to Dashboard
@@ -13689,7 +13680,9 @@ window.renderDashboard = function() {
     const dueTableBody = document.querySelector('#dueFeeTable tbody'); 
     const dueMessageEl = document.getElementById('dueFeeMessage'); 
     if(dueTableBody && dueMessageEl) {
-        dueTableBody.innerHTML = ''; 
+        dueTableBody.innerHTML = '';
+        const dueHead = document.querySelector('#dueFeeTable thead');
+        if (dueHead) dueHead.style.display = 'none'; 
         
         const defaulters = students.filter(s => isStudentCurrentlyActive(s)).map(s => { return { student: s, months: getDueMonthsList(s.id) }; }).filter(item => item.months.length > 0); 
         
@@ -13700,8 +13693,7 @@ window.renderDashboard = function() {
             defaulters.sort((a, b) => b.months.length - a.months.length);
             defaulters.forEach(item => { 
                 const monthsStr = item.months.join(", "); 
-                const studentHtml = getStudentHtml(item.student); 
-                const dueDisplay = `<div style="margin-top:5px; font-size:11px; color:#dc2626; font-weight:600; line-height:1.4;">Due: ${monthsStr}</div>`; 
+                                const dueDisplay = `Due: ${monthsStr}`;
                 
                 const oldestDueMonthRaw = getOldestUnpaidMonth(item.student.id, currentMonthStr); 
                 
@@ -13709,13 +13701,7 @@ window.renderDashboard = function() {
                 
                 const contactBtns = getContactButtons(item.student.id, oldestDueMonthRaw); 
                 
-                dueTableBody.innerHTML += `<tr>
-                    <td>${studentHtml}${dueDisplay}</td>
-                    <td class="action-buttons">
-                        ${payBtn} 
-                        ${contactBtns}
-                    </td>
-                </tr>`; 
+                dueTableBody.innerHTML += `<tr><td colspan="2" style="padding:0; border:none;">${buildFeeCardHtml(item.student, false, dueDisplay, payBtn + contactBtns)}</td></tr>`; 
             }); 
         }
     }
@@ -17090,7 +17076,9 @@ function buildMissedStudentCardHtml(item, dateStr) {
                     <img src="${missedEscHtml(photoSrc)}" style="width:38px; height:38px; border-radius:50%; object-fit:cover; border:1px solid var(--border-color, #cbd5e1); flex-shrink:0;">
                     <div style="min-width:0;">
                         <div style="font-weight:800; font-size:13.5px; color:var(--text-main, #111827); line-height:1.25; word-break:break-word;">${missedEscHtml(s.name)}${extraTag}</div>
-                        <div style="font-size:11px; color:var(--text-muted, #64748b); margin-top:2px;">${missedEscHtml(s.class || 'Music')}${timeStr ? ` • <i class="far fa-clock"></i> ${missedEscHtml(timeStr)}` : ''}</div>
+                        <div style="font-size:11px; color:var(--text-muted, #64748b); margin-top:2px;">${missedEscHtml(s.class || 'Music')}${timeStr && !item.showDetails ? ` • <i class="far fa-clock"></i> ${missedEscHtml(timeStr)}` : ''}</div>
+                    ${item.showDetails ? `<div style="font-size:11.5px; color:var(--text-muted, #64748b); margin-top:2px;"><i class="fas fa-phone-alt"></i> ${missedEscHtml([s.phone, s.altPhone].filter(Boolean).join(', ') || 'N/A')}</div>
+                    <div style="font-size:11.5px; color:var(--text-muted, #64748b); margin-top:2px;"><i class="far fa-calendar-alt"></i> ${missedEscHtml(s.class_day || 'N/A')} • <i class="far fa-clock"></i> ${missedEscHtml(timeStr || 'N/A')}</div>` : ''}
                     </div>
                 </div>
                 <div style="flex-shrink:0;">${badgeHtml}</div>
@@ -18155,3 +18143,55 @@ window.openWeeklyTimetable = function() {
         allowEscapeKey: false
     });
 };
+// Attendance, Fees ও Dashboard-এর কার্ড পপআপ
+function buildFeeCardHtml(s, paid, info, buttonsHtml, badge) {
+    const color = paid ? '#10b981' : '#dc2626';
+    const box = document.createElement('div');
+    box.innerHTML = buttonsHtml;
+    const buttons = [...box.querySelectorAll('button, a')];
+    buttons.forEach(b => {
+        const html = b.innerHTML;
+        const label = /whatsapp/i.test(html) ? 'WA' : /sms|comment/i.test(html) ? 'SMS' : /phone/i.test(html) ? 'Call' : '';
+        if (label && !b.textContent.trim()) b.insertAdjacentText('beforeend', ' ' + label);
+        b.style.cssText += ';flex:1; width:auto; height:auto; min-width:0; margin:0; padding:7px 4px; border-radius:8px; justify-content:center; font-weight:800; font-size:12px;';
+    });
+    const row = buttons.map(b => b.outerHTML).join('');
+    return `
+    <div style="background:var(--bg-card, #ffffff); border:1px solid var(--border-color, #cbd5e1); border-left:4px solid ${color}; border-radius:10px; padding:10px; margin-bottom:10px;">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+            <div onclick="const p=document.getElementById('cardsPopup'); if(p) p.style.display='none'; window.openStudentFromMissedModal(${s.id})" style="display:flex; align-items:center; gap:9px; cursor:pointer; flex:1; min-width:0;">
+                <img src="${missedEscHtml(s.photo || 'https://via.placeholder.com/40?text=S')}" style="width:38px; height:38px; border-radius:50%; object-fit:cover; flex-shrink:0;">
+                <div style="min-width:0;">
+                    <div style="font-weight:800; font-size:13.5px; color:var(--text-main, #111827);">${missedEscHtml(s.name)}</div>
+                    <div style="font-size:11px; color:var(--text-muted, #64748b);">ID ${s.serial_no} • ${missedEscHtml(s.class || 'Music')}</div>
+                </div>
+            </div>
+            <span style="color:${color}; border:1px solid ${color}; padding:2px 7px; border-radius:6px; font-size:10px; font-weight:800;">${badge || (paid ? 'PAID' : 'DUE')}</span>
+        </div>
+        <div style="font-size:11.5px; font-weight:700; color:${color}; margin-top:6px; border:1px dashed var(--border-color, #cbd5e1); border-radius:6px; padding:4px 7px;">${info}</div>
+        <div style="display:flex; gap:6px; margin-top:8px;">${row}</div>
+    </div>`;
+}
+
+function showCardsPopup(title, color, icon, sub, cards) {
+    let modal = document.getElementById('cardsPopup');
+    if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'cardsPopup';
+        modal.style.cssText = 'display:none; position:fixed; inset:0; background:rgba(15,23,42,0.78); align-items:center; justify-content:center; padding:12px; box-sizing:border-box;';
+        const base = document.getElementById('classStudentsModal');
+        modal.style.zIndex = (base && parseInt(getComputedStyle(base).zIndex)) || 1050;
+        modal.addEventListener('click', e => { if (e.target === modal) modal.style.display = 'none'; });
+        document.body.appendChild(modal);
+    }
+    modal.innerHTML = `
+        <div style="background:var(--bg-card, #ffffff); width:100%; max-width:480px; max-height:85vh; border-radius:16px; display:flex; flex-direction:column; overflow:hidden; font-family:'Poppins', sans-serif;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:13px 15px;">
+                <div style="font-size:15px; font-weight:900; color:${color};"><i class="fas ${icon}"></i> ${title} (${cards.length})</div>
+                <button type="button" onclick="document.getElementById('cardsPopup').style.display='none'" style="background:#ef4444; color:#fff; border:none; padding:6px 12px; width:auto; border-radius:8px; font-size:12px; font-weight:800;"><i class="fas fa-times"></i> Close</button>
+            </div>
+            <div style="padding:8px 15px; font-size:11.5px; font-weight:700; color:var(--text-muted, #64748b); background:var(--bg-body, #f8fafc); text-align:center;"><i class="far fa-calendar-alt"></i> ${sub}</div>
+            <div style="padding:12px 14px; overflow-y:auto; flex:1; background:var(--bg-input, #f1f5f9);">${cards.join('') || '<div style="text-align:center; padding:26px;">No students found.</div>'}</div>
+        </div>`;
+    modal.style.display = 'flex';
+}
