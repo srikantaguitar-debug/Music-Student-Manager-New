@@ -2935,6 +2935,7 @@ async function importData(event) {
             reminders = importedData.reminders || [];
             globalMaterials = importedData.globalMaterials || []; 
             salesDataArray = importedData.salesDataArray || []; // 🟢 Sales রিস্টোর
+            window.salesLoadedYears = new Set(salesDataArray.map(r => new Date(r.date).getFullYear().toString())); // শুধু ব্যাকআপে থাকা বছর বদলাবে
             window.stockInventory = importedData.stockInventory || []; // 🟢 Stock রিস্টোর
             studentSerialCounter = importedData.studentSerialCounter || 1;
             
@@ -9826,6 +9827,7 @@ window.restoreSalesData = function(event) {
                     if(yearInput) yearInput.value = restoreYear;
                     
                     salesDataArray = salesRecordsToRestore;
+                    window.salesLoadedYears = new Set(salesDataArray.map(r => new Date(r.date).getFullYear().toString())); // শুধু ব্যাকআপে থাকা বছর বদলাবে
                     window.syncSalesToFirebase(restoreYear);
                     window.renderSalesUI();
 
