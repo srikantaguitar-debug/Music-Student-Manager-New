@@ -2742,6 +2742,15 @@ async function addStudent() {
     } 
 }
 
+// ⚡ শুধু বদলানো ডেটা সেভ করার জন্য
+window.savedCache = {};
+function writeIfChanged(key, value, writeFn) {
+    const json = JSON.stringify(value);
+    if (window.savedCache[key] === json) return Promise.resolve();
+    window.savedCache[key] = json;
+    return writeFn().catch(e => { delete window.savedCache[key]; throw e; });
+}
+
 // 🟢 NEW: Attendance Monthly Sub-collection Sync (Fix for 1MB Limit)
 window.syncAttendanceToFirebase = async function() {
     const user = firebase.auth().currentUser;
@@ -2767,7 +2776,7 @@ window.syncAttendanceToFirebase = async function() {
     
     let promises = [];
     for (const m of Object.keys(monthlyAtt)) {
-        promises.push(db.collection(COLLECTION_NAME).doc(targetUid).collection('attendance').doc(m).set({ records: monthlyAtt[m] }, { merge: true }));
+        promises.push(writeIfChanged('att_' + m, monthlyAtt[m], () => db.collection(COLLECTION_NAME).doc(targetUid).collection('attendance').doc(m).set({ records: monthlyAtt[m] }, { merge: true })));
     }
     await Promise.all(promises);
 };
@@ -2782,17 +2791,19 @@ window.syncFeesToFirebase = async function() {
     for (const monthStr of Object.keys(fees)) {
         let monthlyFee = {};
         monthlyFee[monthStr] = fees[monthStr];
-        promises.push(db.collection(COLLECTION_NAME).doc(targetUid).collection('fees').doc(monthStr).set({ records: monthlyFee }, { merge: true }));
+        promises.push(writeIfChanged('fee_' + monthStr, monthlyFee, () => db.collection(COLLECTION_NAME).doc(targetUid).collection('fees').doc(monthStr).set({ records: monthlyFee }, { merge: true })));
     }
     await Promise.all(promises);
 };
 
 async function saveData() { 
-    await window.syncAttendanceToFirebase(); 
-    await window.syncFeesToFirebase(); 
-    await dbSet('reminders', reminders);
-    await dbSet('globalMaterials', globalMaterials); 
-    await dbSet('studentSerialCounter', studentSerialCounter); 
+    await Promise.all([
+        window.syncAttendanceToFirebase(),
+        window.syncFeesToFirebase(),
+        writeIfChanged('reminders', reminders, () => dbSet('reminders', reminders)),
+        writeIfChanged('globalMaterials', globalMaterials, () => dbSet('globalMaterials', globalMaterials)),
+        writeIfChanged('studentSerialCounter', studentSerialCounter, () => dbSet('studentSerialCounter', studentSerialCounter))
+    ]);
 }
 
 function loadAllData() { 
@@ -2866,6 +2877,7 @@ async function exportData() {
 }
 
 async function importData(event) {
+    window.savedCache = {};
     const file = event.target.files[0];
     if (!file) return;
     event.target.value = ''; 
@@ -5441,61 +5453,6 @@ function filterStudentLists() {
     }
 }
 
-async function saveFee() { 
-    const studentId = parseInt(document.getElementById('feeStudentId').value); 
-    let month = document.getElementById('feeRecordMonth').value; 
-    const amount = parseFloat(document.getElementById('feeAmount').value); 
-    const date = document.getElementById('feeDate').value; 
-    const mode = document.getElementById('paymentMode').value; 
-    const txnId = document.getElementById('transactionId').value.trim(); 
-    
-    if (isNaN(amount) || amount <= 0) { Swal.fire('Error','Invalid amount.', 'error'); return; } 
-    if (!date) { Swal.fire('Error','Select date.', 'error'); return; } 
-    
-    const payTypeContainer = document.getElementById('payTypeContainer');
-    const payTypeSelect = document.getElementById('payTypeSelect');
-    let receiptNo = Date.now().toString().slice(-6); 
-    
-    let monthsToPay = [month];
-    
-    if (payTypeContainer.style.display !== 'none' && payTypeSelect.value === 'all') {
-        monthsToPay = JSON.parse(payTypeSelect.dataset.dues || '[]');
-    }
-
-    const amountPerMonth = monthsToPay.length > 0 ? (amount / monthsToPay.length) : amount;
-
-    // ১. লোকাল মেমরিতে আপডেট করা হলো
-    monthsToPay.forEach(m => {
-        if (!fees[m]) fees[m] = {}; 
-        fees[m][studentId] = { status: 'paid', amount: amountPerMonth, date, mode: mode, transactionId: txnId, receiptNo: receiptNo }; 
-    });
-
-    // 🟢 ২. ম্যাজিক শুরু: সাথে সাথে স্ক্রিন আপডেট করে দেওয়া হচ্ছে (কোনো Wait নেই)
-    closeModal('feeModal'); 
-    renderFees(); // ফিস টেবিল চোখের পলকে আপডেট হবে
-    renderDashboard(); // ড্যাশবোর্ডের হিসাব সাথে সাথে মিলে যাবে
-    
-    const joinedMonths = monthsToPay.join(',');
-    
-    Swal.fire({ 
-        title: 'Payment Recorded!', 
-        html: `<p>Payment successful.</p>
-               <div style="display:flex; gap:5px; justify-content:center; flex-wrap:wrap;">
-                   <button class="btn-like btn-receipt" onclick="generatePaymentReceipt(${studentId}, '${joinedMonths}')">Receipt</button>
-                   <button class="btn-like btn-whatsapp" onclick="sendMsg('wa', ${studentId}, '${joinedMonths}', ${amount}, false)">WhatsApp</button>
-                   <button class="btn-like btn-sms" onclick="sendMsg('sms', ${studentId}, '${joinedMonths}', ${amount}, false)">SMS</button>
-               </div>`, 
-        icon: 'success', 
-        showConfirmButton: true, 
-        confirmButtonText: 'Close',
-        confirmButtonColor: '#d33',
-        allowOutsideClick: false 
-    }); 
-
-    // 🟢 ৩. ব্যাকগ্রাউন্ডে ডেটাবেসে সেভ হবে (কোনো 'await' নেই, তাই অ্যাপ স্লো হবে না)
-    saveData().catch(e => console.log("Background sync error:", e)); 
-}
-
 // ৩ নম্বর রিপ্লেসমেন্ট: ফিস ট্যাব ফাস্ট করার জন্য
 window.renderFees = function() { 
     const feeMonthInput = document.getElementById('feeMonth');
@@ -5950,7 +5907,7 @@ window.markAttendance = async function(studentId, status) {
                 instrument: existingInst
             };
         } else {
-            delete attendance[date][studentId]; 
+            delete attendance[date][studentId]; window.savedCache = {}; 
 
             const user = firebase.auth().currentUser;
             if(user) {
@@ -6302,7 +6259,7 @@ async function unmarkFee(studentId, month) {
         if (result.isConfirmed) {
             
             if (fees[month] && fees[month][studentId]) { 
-                delete fees[month][studentId]; 
+                delete fees[month][studentId]; window.savedCache = {}; 
             }
             
             renderFees(); 
@@ -9023,7 +8980,7 @@ window.executePermanentDelete = async function(studentId) {
         const updatesByMonthAtt = {};
         for (let date in attendance) {
             if (attendance[date][studentId]) {
-                delete attendance[date][studentId];
+                delete attendance[date][studentId]; window.savedCache = {};
                 const monthStr = date.substring(0, 7); // YYYY-MM
                 if(!updatesByMonthAtt[monthStr]) updatesByMonthAtt[monthStr] = {};
                 updatesByMonthAtt[monthStr][`records.${date}.${studentId}`] = firebase.firestore.FieldValue.delete();
@@ -9036,7 +8993,7 @@ window.executePermanentDelete = async function(studentId) {
         const updatesByMonthFees = {};
         for (let month in fees) {
             if (fees[month][studentId]) {
-                delete fees[month][studentId];
+                delete fees[month][studentId]; window.savedCache = {};
                 if(!updatesByMonthFees[month]) updatesByMonthFees[month] = {};
                 updatesByMonthFees[month][`records.${month}.${studentId}`] = firebase.firestore.FieldValue.delete();
             }
@@ -10387,7 +10344,7 @@ window.deleteStockItem = async function(id) {
             window.stockInventory = window.stockInventory.filter(i => i.id !== id);
             window.renderStockTable();
             window.renderInventoryDropdown();
-            await dbSet('stockData', window.stockInventory);
+            dbSet('stockData', window.stockInventory).catch(() => Swal.fire('Error', 'Stock cloud-এ সেভ হয়নি।', 'error'));
             Swal.fire({toast: true, position: 'top-end', icon: 'success', title: 'Deleted!', showConfirmButton: false, timer: 1500});
         }
     });
@@ -13502,7 +13459,7 @@ window.addStockItem = async function() {
                 window.stockInventory.push({ id: Date.now(), name, price, buyPrice, mrp, qty, photos: photosArray, photo: primaryPhoto });
             }
         }
-        await dbSet('stockData', window.stockInventory);
+        dbSet('stockData', window.stockInventory).catch(() => Swal.fire('Error', 'Stock cloud-এ সেভ হয়নি।', 'error'));
         document.getElementById('stockModal').style.display = 'none';
         window.renderStockTable();
         window.renderInventoryDropdown();
