@@ -20,10 +20,19 @@
         // --- 4. Optimized Database Functions ---
         async function openDB() { return true; }
 
+        let mainDocRead = null;
+        function readMainDoc() {
+            if (!mainDocRead) {
+                mainDocRead = db.collection(COLLECTION_NAME).doc(DOC_ID).get();
+                const clear = () => { mainDocRead = null; };
+                mainDocRead.then(() => setTimeout(clear, 3000), clear);
+            }
+            return mainDocRead;
+        }
+
         async function dbGet(key) {
             try {
-                const docRef = db.collection(COLLECTION_NAME).doc(DOC_ID);
-                const doc = await docRef.get(); 
+                const doc = await readMainDoc(); 
                 if (doc.exists) {
                     const data = doc.data();
                     return data[key] !== undefined ? data[key] : null;
@@ -38,6 +47,7 @@
         async function dbDelete(key) {
             try {
                 const docRef = db.collection(COLLECTION_NAME).doc(DOC_ID);
+                mainDocRead = null;
                 await docRef.update({ [key]: firebase.firestore.FieldValue.delete() });
             } catch (error) { console.error("Delete Error:", error); }
         }
@@ -1913,6 +1923,7 @@ async function initApp() {
                 const feeSnap = await db.collection(COLLECTION_NAME).doc(targetUid).collection('fees').get();
                 feeSnap.forEach(doc => { if(doc.data().records) Object.assign(fees, doc.data().records); });
                 
+                window.markSynced();
                 // 🟢 অটো-মাইগ্রেশন: পুরনো মেইন ডকুমেন্টে ডেটা থাকলে, সেটা সাব-কালেকশনে পাঠিয়ে ডিলিট করে দেবে
                 let needsMigration = false;
                 if(aDataOld && Object.keys(aDataOld).length > 0) { Object.assign(attendance, aDataOld); needsMigration = true; }
@@ -1932,6 +1943,9 @@ async function initApp() {
                 window.renderInventoryDropdown();
                 globalMaterials = gmData || [];
                 studentSerialCounter = parseInt(scData) || (students.length > 0 ? students.length + 1 : 1); 
+        window.savedCache['reminders'] = JSON.stringify(reminders);
+        window.savedCache['globalMaterials'] = JSON.stringify(globalMaterials);
+        window.savedCache['studentSerialCounter'] = JSON.stringify(studentSerialCounter);
                 
                 loadAllData();
             } catch(e) {
@@ -2752,49 +2766,44 @@ function writeIfChanged(key, value, writeFn) {
 }
 
 // 🟢 NEW: Attendance Monthly Sub-collection Sync (Fix for 1MB Limit)
-window.syncAttendanceToFirebase = async function() {
-    const user = firebase.auth().currentUser;
-    const targetUid = new URLSearchParams(window.location.search).get('manager') || (user ? user.uid : DOC_ID);
-    if (!targetUid) return;
-
-    let monthlyAtt = {};
-    Object.keys(attendance).forEach(date => {
-        // Date থেকে YYYY-MM (বছর ও মাস) বের করা
-        let monthStr = "";
-        if (date.includes('-')) {
-            monthStr = date.substring(0, 7); // YYYY-MM
-        } else if (date.includes('/')) {
-            const parts = date.split('/');
-            monthStr = `${parts[2]}-${parts[1]}`;
-        }
-        
-        if (monthStr) {
-            if(!monthlyAtt[monthStr]) monthlyAtt[monthStr] = {};
-            monthlyAtt[monthStr][date] = attendance[date];
-        }
+// শুধু বদলানো entry ফায়ারবেসে যাবে (প্রতি মাসে ১টি write)
+function attMonth(date) {
+    if (date.includes('-')) return date.substring(0, 7);
+    const p = date.split('/');
+    return p.length === 3 ? `${p[2]}-${p[1]}` : "";
+}
+function collectChanges(prefix, source, monthOf, wrap) {
+    const byMonth = {};
+    Object.keys(source).forEach(outer => {
+        Object.keys(source[outer] || {}).forEach(inner => {
+            const key = `${prefix}|${outer}|${inner}`;
+            const json = JSON.stringify(source[outer][inner]);
+            const month = monthOf(outer);
+            if (json === undefined || !month || window.savedCache[key] === json) return;
+            const m = byMonth[month] || (byMonth[month] = { records: {}, keys: [] });
+            (m.records[outer] || (m.records[outer] = {}))[inner] = JSON.parse(json);
+            m.keys.push([key, json]);
+        });
     });
-    
-    let promises = [];
-    for (const m of Object.keys(monthlyAtt)) {
-        promises.push(writeIfChanged('att_' + m, monthlyAtt[m], () => db.collection(COLLECTION_NAME).doc(targetUid).collection('attendance').doc(m).set({ records: monthlyAtt[m] }, { merge: true })));
-    }
-    await Promise.all(promises);
+    return byMonth;
+}
+window.markSynced = function() {
+    [collectChanges('att', attendance, attMonth), collectChanges('fee', fees, m => m)].forEach(group =>
+        Object.values(group).forEach(m => m.keys.forEach(([k, j]) => window.savedCache[k] = j)));
 };
-
-// 🟢 NEW: Fees Monthly Sub-collection Sync
-window.syncFeesToFirebase = async function() {
+function pushChanges(collectionName, byMonth) {
     const user = firebase.auth().currentUser;
-    const targetUid = new URLSearchParams(window.location.search).get('manager') || (user ? user.uid : DOC_ID);
-    if (!targetUid) return;
-
-    let promises = [];
-    for (const monthStr of Object.keys(fees)) {
-        let monthlyFee = {};
-        monthlyFee[monthStr] = fees[monthStr];
-        promises.push(writeIfChanged('fee_' + monthStr, monthlyFee, () => db.collection(COLLECTION_NAME).doc(targetUid).collection('fees').doc(monthStr).set({ records: monthlyFee }, { merge: true })));
-    }
-    await Promise.all(promises);
-};
+    const uid = new URLSearchParams(window.location.search).get('manager') || (user ? user.uid : DOC_ID);
+    return Promise.all(Object.keys(byMonth).map(month => {
+        const { records, keys } = byMonth[month];
+        keys.forEach(([k, j]) => window.savedCache[k] = j);
+        return db.collection(COLLECTION_NAME).doc(uid).collection(collectionName).doc(month)
+            .set({ records }, { merge: true })
+            .catch(e => { keys.forEach(([k]) => delete window.savedCache[k]); throw e; });
+    }));
+}
+window.syncAttendanceToFirebase = () => pushChanges('attendance', collectChanges('att', attendance, attMonth));
+window.syncFeesToFirebase = () => pushChanges('fees', collectChanges('fee', fees, m => m));
 
 async function saveData() { 
     await Promise.all([
@@ -3119,6 +3128,7 @@ async function dbSet(key, value) {
         const docRef = db.collection(COLLECTION_NAME).doc(user.uid);
         const cleanValue = sanitizeData(value);
         
+        mainDocRead = null;
         await docRef.set({ [key]: cleanValue }, { merge: true });
         console.log(`✅ Saved: ${key}`);
     } catch (error) {
@@ -3789,408 +3799,7 @@ window.renderDayWiseClasses = function(dayValue = 'tomorrow') {
     }
 }
 
-function renderDashboard() { 
-    // 🟢 Open Leaderboard Modal Function
-    window.openLeaderboardModal = function() {
-        document.getElementById('leaderboardModal').style.display = 'flex';
-        window.renderPracticeLeaderboard(); // পপআপ খোলার সাথে সাথে লিস্ট লোড হবে
-    };
-    if (typeof window.renderPracticeLeaderboard === 'function') {
-        window.renderPracticeLeaderboard();
-    }
-    if (!document.getElementById('createExamBtn')) {
-    document.getElementById('studentStatsSummary').parentElement.insertAdjacentHTML('beforeend', '<button id="createExamBtn" onclick="window.openCreateOnlineExamModal()" style="width:100%; margin-top:10px; padding:12px; border-radius:10px; background:#10b981; color:white; font-weight:bold; border:none; cursor:pointer;"><i class="fas fa-edit"></i> Create Online Exam</button>');
-}
-    const activeStudents = students.filter(s => isStudentCurrentlyActive(s)); 
-    document.getElementById('studentStatsSummary').innerHTML = `<div class="clickable-stat" onclick="showCategoryList('active')"><h4>Active</h4><p class="summary-collected">${activeStudents.length}</p></div><div class="clickable-stat" onclick="showCategoryList('inactive')"><h4>Inactive</h4><p class="summary-due">${students.length - activeStudents.length}</p></div><div><h4>Total</h4><p class="summary-total" style="color:var(--text-main);">${students.length}</p></div>`; 
-    // 🟢 Add Exam Rankings Button to Dashboard
-    if (!document.getElementById('examRankBtn')) {
-        const statsSummaryDiv = document.getElementById('studentStatsSummary');
-        if(statsSummaryDiv && statsSummaryDiv.parentElement) {
-            statsSummaryDiv.parentElement.insertAdjacentHTML('beforeend', '<button id="examRankBtn" onclick="window.openExamRankingModal()" style="width:100%; margin-top:15px; padding:12px; border-radius:10px; background:linear-gradient(135deg, #8b5cf6, #6366f1); color:white; font-weight:bold; border:none; box-shadow:0 4px 6px rgba(139,92,246,0.3); cursor:pointer;"><i class="fas fa-trophy"></i> View Exam Rankings & Publish</button>');
-        }
-    }
-    
-    const birthdayBox = document.getElementById('birthdayAlertBox'); const birthdayList = document.getElementById('birthdayList'); 
-    const currentYearForCheck = new Date().getFullYear();
-    const birthdayStudents = activeStudents.filter(s => 
-        checkBirthday(s.dob) && 
-        !dismissedBirthdays.includes(`${s.id}_${currentYearForCheck}`)
-    ); 
-    if (birthdayStudents.length > 0) { birthdayList.innerHTML = ''; birthdayStudents.forEach(s => { birthdayList.innerHTML += `<div style="display:flex; align-items:center; justify-content:space-between; background:var(--bg-input); padding:10px; border-radius:8px; margin-bottom:5px; border:1px solid #ffe4e6; color:var(--text-main);"><div style="display:flex; align-items:center;"><img src="${s.photo || 'https://via.placeholder.com/40?text=S'}" style="width:40px; height:40px; border-radius:50%; margin-right:10px; object-fit:cover; border: 2px solid #000 !important;"><div><strong>${s.name}</strong><br><span style="font-size:11px; color:var(--text-muted);">${s.class || 'Student'}</span></div></div><div style="display:flex; gap:5px;"><button class="btn-whatsapp btn-like" onclick="sendBirthdayWish('wa', ${s.id})"><i class="fab fa-whatsapp"></i></button><button class="btn-sms btn-like" onclick="sendBirthdayWish('sms', ${s.id})"><i class="fas fa-sms"></i></button><button class="btn-success btn-like" onclick="dismissBirthday(${s.id})" title="Dismiss"><i class="fas fa-check"></i></button></div></div>`; }); birthdayBox.style.display = 'block'; } else { birthdayBox.style.display = 'none'; }
-    
-// =========================================================
-    // 🟢 NEW: 14 Days Absent Alert Logic (Themed & Scrollable)
-    // =========================================================
-    let absentBox = document.getElementById('longAbsentAlertBox');
-    if (!absentBox) {
-        absentBox = document.createElement('div');
-        absentBox.id = 'longAbsentAlertBox';
-        if (birthdayBox && birthdayBox.parentNode) {
-            birthdayBox.parentNode.insertBefore(absentBox, birthdayBox.nextSibling);
-        }
-    }
-    
-    const todayForAbs = new Date();
-    todayForAbs.setHours(0,0,0,0);
-    let longAbsentees = [];
 
-    activeStudents.forEach(s => {
-        let lastPresentTime = 0;
-        // Find last present date
-        for(const date in attendance) {
-            const entry = attendance[date][s.id];
-            const status = (typeof entry === 'object' && entry !== null) ? entry.status : entry;
-            if(status === 'present') {
-                const dTime = new Date(date).getTime();
-                if(dTime > lastPresentTime) {
-                    lastPresentTime = dTime;
-                }
-            }
-        }
-        
-        let daysAbsent = 0;
-        if (lastPresentTime > 0) {
-            daysAbsent = Math.floor((todayForAbs.getTime() - lastPresentTime) / (1000 * 3600 * 24));
-        } else {
-            // যদি একবারও ক্লাসে না এসে থাকে, তবে জয়েনিং ডেট থেকে হিসেব হবে
-            const joinTime = new Date(s.joining_date).getTime();
-            daysAbsent = Math.floor((todayForAbs.getTime() - joinTime) / (1000 * 3600 * 24));
-        }
-
-        // চেক করা হচ্ছে গত ১৪ দিনের মধ্যে তাকে কল/মেসেজ করা হয়েছে কি না
-        let recentlyContacted = false;
-        if (s.last_absent_contacted) {
-            const contactTime = new Date(s.last_absent_contacted).getTime();
-            const daysSinceContact = Math.floor((todayForAbs.getTime() - contactTime) / (1000 * 3600 * 24));
-            if (daysSinceContact < 14) recentlyContacted = true; // ১৪ দিনের মধ্যে মার্ক করা থাকলে আর দেখাবে না
-        }
-
-        // ১৪ দিন পার হলে লিস্টে যোগ হবে
-        if (daysAbsent >= 14 && !recentlyContacted) {
-            longAbsentees.push({ student: s, days: daysAbsent });
-        }
-    });
-
-    if (longAbsentees.length > 0) {
-        longAbsentees.sort((a,b) => b.days - a.days); // যারা সবচেয়ে বেশি দিন আসেনি তারা ওপরে থাকবে
-        
-        // 🟢 থিম অনুযায়ী ব্যাকগ্রাউন্ড কালার এবং স্ক্রলিং ডিভ (max-height 220px)
-        let absentHtml = `
-        <div style="background: var(--bg-card); padding: 15px; border-radius: 12px; margin-top: 15px; border: 1px dashed var(--danger); box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
-            <h4 style="margin: 0 0 10px 0; color: var(--danger); font-size: 14px; display: flex; align-items: center; gap: 6px;">
-                <i class="fas fa-user-clock fa-shake"></i> 14+ Days Absent Alert
-            </h4>
-            <div class="scroller-box" style="display: flex; flex-direction: column; gap: 8px; max-height: 220px; overflow-y: auto; padding-right: 5px;">
-        `;
-
-        longAbsentees.forEach(item => {
-            const st = item.student;
-            const photoSrc = st.photo || 'https://via.placeholder.com/40?text=S';
-            absentHtml += `
-                <div style="display:flex; align-items:center; justify-content:space-between; background: var(--bg-input); padding:10px; border-radius:8px; border-left: 4px solid var(--danger); border-top: 1px solid var(--border-color); border-right: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color);">
-                    <div style="display:flex; align-items:center; gap: 10px; cursor: pointer; flex: 1;" onclick="showStudentDetails(${st.id})">
-                        <img src="${photoSrc}" style="width:35px; height:35px; border-radius:50%; object-fit:cover; border: 1px solid var(--border-color);">
-                        <div style="line-height: 1.2;">
-                            <strong style="color: var(--text-main); font-size:13px;">${st.name}</strong><br>
-                            <span style="font-size:10.5px; color: var(--danger); font-weight:700;">Absent for ${item.days} days</span>
-                        </div>
-                    </div>
-                    
-                    <div style="display:flex; gap: 5px; align-items:center;">
-                        <button onclick="window.callStudent(${st.id})" style="background: var(--info); color:white; border:none; padding:8px 10px; border-radius:6px; font-size:13px; cursor:pointer; display:flex; align-items:center; justify-content:center;" title="Call">
-                            <i class="fas fa-phone-alt"></i>
-                        </button>
-                        <button onclick="window.sendAbsentAlertMsg('wa', ${st.id}, ${item.days})" style="background:#25D366; color:white; border:none; padding:8px 10px; border-radius:6px; font-size:14px; cursor:pointer;" title="WhatsApp">
-                            <i class="fab fa-whatsapp"></i>
-                        </button>
-                        <button onclick="window.sendAbsentAlertMsg('sms', ${st.id}, ${item.days})" style="background: var(--warning); color:white; border:none; padding:8px 10px; border-radius:6px; font-size:13px; cursor:pointer;" title="SMS">
-                            <i class="fas fa-sms"></i>
-                        </button>
-                        <button onclick="window.markAbsentContacted(${st.id})" style="background: var(--success); color:white; border:none; padding:8px 10px; border-radius:6px; font-size:13px; cursor:pointer; margin-left:2px;" title="Mark Complete">
-                            <i class="fas fa-check-circle"></i>
-                        </button>
-                    </div>
-                </div>
-            `;
-        });
-
-        absentHtml += `</div></div>`;
-        absentBox.innerHTML = absentHtml;
-        absentBox.style.display = 'block';
-    } else {
-        if(absentBox) absentBox.style.display = 'none';
-    }
-// 🟢 NEW: Today's Practice Logs Logic (Themed, Clickable & Fixed Popup)
-    const pracBox = document.getElementById('todaysPracticeBox');
-    const pracList = document.getElementById('todaysPracticeList');
-    const pracCountEl = document.getElementById('todaysPracticeCount');
-    const todayDateStr = new Date().toLocaleDateString('en-IN');
-    let todaysLogs = [];
-
-    // 🟢 ম্যাজিক: পপআপের কোডটা এখানেই অ্যাড করে দিলাম যাতে আর Error না আসে!
-window.showTodaysPracticingStudentsModal = function() {
-    const todayDateStr = new Date().toLocaleDateString('en-IN');
-    let practicedStudentIds = new Set();
-    
-    // আজকের দিনে যারা প্র্যাকটিস করেছে তাদের আইডিগুলো খোঁজা
-    students.forEach(s => {
-        if(s.practice_log && s.practice_log.length > 0) {
-            if(s.practice_log.some(log => log.date === todayDateStr)) {
-                practicedStudentIds.add(s.id);
-            }
-        }
-    });
-
-    if (practicedStudentIds.size === 0) return;
-
-    let listHtml = '<div style="max-height: 65vh; overflow-y: auto; text-align: left; padding: 2px;">';
-    
-    practicedStudentIds.forEach(id => { 
-        const s = students.find(student => student.id === id);
-        if (s) {
-            const photoSrc = s.photo ? s.photo : 'https://via.placeholder.com/60?text=S';
-            
-            let timeDisplay = ''; 
-            if(s.class_time) { 
-                const [h, m] = s.class_time.split(':'); 
-                const ampm = h >= 12 ? 'PM' : 'AM'; 
-                const h12 = h % 12 || 12; 
-                timeDisplay = `${h12}:${m} ${ampm}`; 
-            } 
-            const classSchedule = (s.class_day || s.class_time) ? `${s.class_day || ''} ${timeDisplay}`.trim() : '';
-
-            // 🟢 z-index ফিক্স করা হয়েছে: setTimeout ব্যবহার করে প্রোফাইলটি পপআপের উপরে ওপেন করা হচ্ছে।
-            listHtml += `
-            <div style="border: 1px solid var(--border-color); border-radius: 10px; padding: 12px; margin-bottom: 12px; background: var(--bg-card); box-shadow: 0 2px 4px rgba(0,0,0,0.04);">
-                
-                <div style="font-size: 14px; color: var(--text-main); margin-bottom: 8px; font-weight: bold;">#${s.serial_no}</div>
-                
-                <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px;">
-                    <img src="${photoSrc}" onclick="showStudentDetails(${s.id}); setTimeout(() => { document.getElementById('studentDetailsModal').style.zIndex='999999'; }, 50);" style="width: 45px; height: 45px; border-radius: 50%; border: 2px solid var(--primary); object-fit: cover; flex-shrink: 0; cursor: pointer;">
-                    
-                    <div style="line-height: 1.3;">
-                        <div onclick="showStudentDetails(${s.id}); setTimeout(() => { document.getElementById('studentDetailsModal').style.zIndex='999999'; }, 50);" style="font-size: 15px; font-weight: bold; color: var(--text-main); cursor: pointer;">${s.name}</div>
-                        <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">${s.phone || 'N/A'}</div>
-                        <div style="font-size: 11px; color: var(--text-muted);">${classSchedule}</div>
-                    </div>
-                </div>
-
-                <div style="display: flex; flex-direction: row; gap: 5px; width: 100%;">
-                    <a href="tel:${s.phone}" style="flex: 1; background: var(--info); color: white; padding: 6px 0; border-radius: 6px; text-decoration: none; font-size: 12px; font-weight: 600; text-align: center; display: flex; align-items: center; justify-content: center; gap: 4px;">
-                        <i class="fas fa-phone-alt"></i> Call
-                    </a>
-                    
-                    <button onclick="window.sendGeneralMsg('wa', ${s.id})" style="flex: 1; background: #25D366; color: white; border: none; padding: 6px 0; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px;">
-                        <i class="fab fa-whatsapp"></i> WA
-                    </button>
-                    
-                    <button onclick="window.sendGeneralMsg('sms', ${s.id})" style="flex: 1; background: var(--warning); color: white; border: none; padding: 6px 0; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px;">
-                        <i class="fas fa-sms"></i> SMS
-                    </button>
-                </div>
-            </div>`;
-        }
-    }); 
-    
-    listHtml += '</div>';
-
-    Swal.fire({
-        title: `<div style="text-align: left; font-size: 16px; font-weight: 800; color: var(--text-main); border-bottom: 1px solid var(--border-color); padding-bottom: 8px; margin-bottom: 5px;">Today's Practice (${practicedStudentIds.size} Students)</div>`,
-        html: listHtml,
-        showConfirmButton: false,
-        showCloseButton: true,
-        background: 'var(--bg-body)',
-        width: '95%',
-        padding: '10px'
-    });
-};
-
-    students.forEach(s => {
-        if(s.practice_log && s.practice_log.length > 0) {
-            s.practice_log.forEach(log => {
-                if(log.date === todayDateStr) {
-                    todaysLogs.push({
-                        studentId: s.id,
-                        studentName: s.name,
-                        studentPhoto: s.photo,
-                        topic: log.topic,
-                        minutes: log.minutes,
-                        time: log.time
-                    });
-                }
-            });
-        }
-    });
-
-    // লেটেস্ট লগ (Latest Update) সবার উপরে দেখানোর লজিক
-    todaysLogs.sort((a, b) => {
-        const parseTime = (t) => {
-            if (!t) return 0;
-            const match = t.match(/(\d+):(\d+)\s*(AM|PM)/i);
-            if (!match) return 0;
-            let h = parseInt(match[1]);
-            let m = parseInt(match[2]);
-            let ampm = match[3].toUpperCase();
-            if (h === 12) h = 0;
-            if (ampm === 'PM') h += 12;
-            return h * 60 + m;
-        };
-        return parseTime(b.time) - parseTime(a.time); 
-    });
-
-    const uniquePracticingStudents = [...new Set(todaysLogs.map(item => item.studentId))];
-
-    if(todaysLogs.length > 0) {
-        if(pracCountEl) {
-            // 🟢 বক্স সরিয়ে শুধু ব্র্যাকেট এবং নাম্বার আপডেট করা হলো
-            pracCountEl.innerHTML = `( ${uniquePracticingStudents.length} )`;
-        }
-
-        pracList.innerHTML = '';
-        todaysLogs.forEach(log => {
-            const photoSrc = log.studentPhoto ? log.studentPhoto : 'https://via.placeholder.com/40?text=S';
-            pracList.innerHTML += `
-            <div style="display:flex; align-items:center; justify-content:space-between; background:var(--bg-card); padding:6px 10px; border-radius:8px; margin-bottom:6px; border:1px solid var(--border-color); border-left: 4px solid var(--primary); box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
-                <div style="display:flex; align-items:center; gap:8px;">
-                    <img src="${photoSrc}" style="width:30px; height:30px; border-radius:50%; object-fit:cover; border:1px solid #cbd5e1; cursor:pointer;" onclick="showStudentDetails(${log.studentId})">
-                    <div>
-                        <div style="font-weight:800; font-size:13px; color:var(--primary); cursor:pointer; line-height: 1.1;" onclick="showStudentDetails(${log.studentId})">${log.studentName}</div>
-                        <div style="font-size:10px; color:var(--text-muted); margin-top: 3px;">
-                            <i class="fas fa-book" style="color:var(--primary);"></i> ${log.topic} &nbsp; 
-                            <i class="far fa-clock" style="color:var(--primary);"></i> ${log.time}
-                        </div>
-                    </div>
-                </div>
-                <div style="background:var(--primary); color:white; padding:4px 8px; border-radius:6px; font-size:11px; font-weight:bold; white-space: nowrap;">
-                    ${log.minutes} mins
-                </div>
-            </div>
-            `;
-        });
-        pracBox.style.display = 'block';
-    } else {
-        pracBox.style.display = 'none';
-    }
-    // 🟢 END: Practice Logs Logic last up
-    
-    const classCounts = activeStudents.reduce((acc, student) => { const className = student.class ? student.class.trim() : 'Unassigned'; acc[className] = (acc[className] || 0) + 1; return acc; }, {}); const classListEl = document.getElementById('classStrengthList'); classListEl.innerHTML = ''; Object.entries(classCounts).sort().forEach(([className, count]) => { classListEl.innerHTML += `<li onclick="showClassStudents('${className}')" style="cursor:pointer; color:var(--text-main);"><strong>${className}:</strong> <span>${count} students</span></li>`; }); 
-    
-    let monthlyCollected = 0, monthlyDueAmount = 0, yearlyCollected = 0, yearlyDueAmount = 0; 
-    let monthlyPaidCount = 0, monthlyDueCount = 0; 
-    const currentYear = new Date().getFullYear(), currentMonthStr = `${currentYear}-${(new Date().getMonth() + 1).toString().padStart(2, '0')}`; 
-    
-    const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]; const todayName = days[new Date().getDay()]; const todaysReminders = reminders.filter(r => r.day === todayName);
-    const rBox = document.getElementById('dashboardRemindersBox'); 
-    const rList = document.getElementById('dashboardReminderList'); 
-
-    if(todaysReminders.length > 0) { 
-        rList.innerHTML = ''; 
-        rBox.style.display = 'block'; 
-        rBox.style.background = 'transparent'; 
-        rBox.style.boxShadow = 'none';
-        rBox.style.border = 'none';
-        rBox.style.padding = '0';
-        
-        todaysReminders.forEach(r => { 
-            let contactHtml = '';
-            if (r.studentId) {
-                const student = students.find(s => String(s.id) === String(r.studentId));
-                if (student) {
-                    let cleanPhone = student.phone ? student.phone.replace(/[^0-9]/g, '') : '';
-                    contactHtml = `
-                    <div style="width: 100%; border-top: 1px dashed rgba(255,255,255,0.2); margin-top: 15px; margin-bottom: 15px;"></div>
-                    <div style="display:flex; gap:10px; justify-content:center;">
-                        <button onclick="window.callStudent(${student.id})" style="flex:1; background:#10b981; color:#fff; border-radius:12px; padding: 10px; border:none; cursor:pointer; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 6px rgba(0,0,0,0.3);"><i class="fas fa-phone-alt" style="font-size:22px;"></i></button>
-                        <button onclick="window.sendReminderSpecificMsg('wa', ${student.id}, '${r.id}')" style="flex:1; background:#22c55e; color:#fff; border-radius:12px; padding: 10px; border:none; cursor:pointer; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 6px rgba(0,0,0,0.3);"><i class="fab fa-whatsapp" style="font-size:26px;"></i></button>
-                        <button onclick="window.sendReminderSpecificMsg('sms', ${student.id}, '${r.id}')" style="flex:1; background:#0ea5e9; color:#fff; border-radius:12px; padding: 10px; border:none; cursor:pointer; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 6px rgba(0,0,0,0.3);"><i class="fas fa-sms" style="font-size:22px;"></i></button>
-                    </div>`;
-                }
-            }
-
-            const cardHtml = `
-                <div style="position:relative; display: flex; flex-direction: column; background: #2e1065; border: 1px solid #4c1d95; border-left: 8px solid #f59e0b; padding: 18px; border-radius: 16px; margin-bottom: 15px; box-shadow: 0 8px 15px rgba(0,0,0,0.15);">
-                    <button style="position:absolute; top:18px; right:18px; padding:10px 12px; border-radius: 10px; border: none; background: #ef4444; color: white; cursor: pointer; box-shadow:0 4px 6px rgba(0,0,0,0.3); font-size:16px;" onclick="window.markReminderDone('${r.id}')">
-                        <i class="fas fa-check"></i>
-                    </button>
-                    <div style="padding-right: 50px;">
-                        <div style="font-weight:900; font-size: 18px; color: #ffffff; line-height: 1.3;">${r.text}</div>
-                    </div> 
-                    ${contactHtml}
-                </div>
-            `;
-            rList.insertAdjacentHTML('beforeend', cardHtml);
-        }); 
-    } else { 
-        rBox.style.display = 'none'; 
-    }
-    
-    students.forEach(student => { 
-        for (let i = 0; i < 12; i++) { 
-            const monthStr = `${currentYear}-${(i + 1).toString().padStart(2, '0')}`; 
-            if (wasStudentActiveDuringMonth(student, monthStr)) { 
-                if (fees[monthStr]?.[student.id]?.status === 'paid') { 
-                    if (monthStr === currentMonthStr) {
-                        monthlyCollected += fees[monthStr][student.id].amount; 
-                        monthlyPaidCount++; 
-                    }
-                    yearlyCollected += fees[monthStr][student.id].amount; 
-                } else if (isMonthDue(monthStr)) { 
-                    const studentFee = student.fee_amount || DEFAULT_FEE; 
-                    if (monthStr === currentMonthStr) {
-                        monthlyDueAmount += studentFee; 
-                        monthlyDueCount++; 
-                    }
-                    yearlyDueAmount += studentFee; 
-                } 
-            } 
-        } 
-    });
-
-    document.getElementById('dashboardYearlySummary').innerHTML = `<div onclick="showYearlyBreakdown('collected', '${currentYear}')" style="cursor:pointer;"><h4>Yearly Collected</h4><p class="summary-collected">₹${yearlyCollected}</p></div><div onclick="showYearlyBreakdown('due', '${currentYear}')" style="cursor:pointer;"><h4>Yearly Due (Active)</h4><p class="summary-due">₹${yearlyDueAmount}</p></div>`; 
-    
-    document.getElementById('financeOverviewNumbers').innerHTML = `
-        <div onclick="showFeeBreakdown('collected')">
-            <h4 style="line-height: 1.4; margin-bottom: 8px;">Collected <br><span style="font-size: 10px; text-transform: none; font-weight: 500; color: var(--secondary);">(${monthlyPaidCount} Students)</span></h4>
-            <p class="summary-collected">₹${monthlyCollected}</p>
-        </div>
-        <div onclick="showFeeBreakdown('due')">
-            <h4 style="line-height: 1.4; margin-bottom: 8px;">Due <br><span style="font-size: 10px; text-transform: none; font-weight: 500; color: var(--secondary);">(${monthlyDueCount} Students)</span></h4>
-            <p class="summary-due">₹${monthlyDueAmount}</p>
-        </div>`;
-
-    const dueTableBody = document.querySelector('#dueFeeTable tbody'); const dueMessageEl = document.getElementById('dueFeeMessage'); dueTableBody.innerHTML = ''; 
-    
-    const defaulters = students.filter(s => isStudentCurrentlyActive(s)).map(s => { return { student: s, months: getDueMonthsList(s.id) }; }).filter(item => item.months.length > 0); 
-    
-    if (defaulters.length === 0) { 
-        dueMessageEl.textContent = "No pending dues."; 
-    } else { 
-        dueMessageEl.textContent = `(${defaulters.length}) students have pending dues.`; 
-        defaulters.sort((a, b) => b.months.length - a.months.length);
-        defaulters.forEach(item => { 
-            const monthsStr = item.months.join(", "); 
-            const studentHtml = getStudentHtml(item.student); 
-            const dueDisplay = `<div style="margin-top:5px; font-size:11px; color:#dc2626; font-weight:600; line-height:1.4;">Due: ${monthsStr}</div>`; 
-            
-            const oldestDueMonthRaw = getOldestUnpaidMonth(item.student.id, currentMonthStr); 
-            
-            const payBtn = `<button class="btn-success btn-like" onclick="openFeeModal(${item.student.id}, '${oldestDueMonthRaw}')" style="padding: 4px 8px; font-size: 11px; margin: 2px;"><i class="fas fa-rupee-sign"></i> Pay</button>`;
-            
-            const contactBtns = getContactButtons(item.student.id, oldestDueMonthRaw); 
-            
-            dueTableBody.innerHTML += `<tr>
-                <td>${studentHtml}${dueDisplay}</td>
-                <td class="action-buttons">
-                    ${payBtn} 
-                    ${contactBtns}
-                </td>
-            </tr>`; 
-        }); 
-    }
-    
-    const ctx = document.getElementById('financeChart').getContext('2d'); if (financeChartInstance) financeChartInstance.destroy(); financeChartInstance = new Chart(ctx, { type: 'doughnut', data: { labels: ['Collected', 'Due'], datasets: [{ data: [monthlyCollected, monthlyDueAmount], backgroundColor: ['#28a745', '#dc3545'], hoverOffset: 4 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: getComputedStyle(document.body).getPropertyValue('--text-main') } }, title: { display: true, text: `Summary for ${formatMonthYear(currentMonthStr)}`, color: getComputedStyle(document.body).getPropertyValue('--text-main') } } } });
-}
 
 function getMonthStrFromFormat(formattedMonth) { const parts = formattedMonth.split(' '); if (parts.length !== 2) return null; const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]; const monthIndex = monthNames.findIndex(name => name === parts[0]); if (monthIndex === -1) return null; const month = (monthIndex + 1).toString().padStart(2, '0'); const year = parts[1]; return `${year}-${month}`; }
 
@@ -5907,7 +5516,7 @@ window.markAttendance = async function(studentId, status) {
                 instrument: existingInst
             };
         } else {
-            delete attendance[date][studentId]; window.savedCache = {}; 
+            delete attendance[date][studentId]; delete window.savedCache[`att|${date}|${studentId}`]; 
 
             const user = firebase.auth().currentUser;
             if(user) {
@@ -6259,7 +5868,7 @@ async function unmarkFee(studentId, month) {
         if (result.isConfirmed) {
             
             if (fees[month] && fees[month][studentId]) { 
-                delete fees[month][studentId]; window.savedCache = {}; 
+                delete fees[month][studentId]; delete window.savedCache[`fee|${month}|${studentId}`]; 
             }
             
             renderFees(); 
@@ -8980,7 +8589,7 @@ window.executePermanentDelete = async function(studentId) {
         const updatesByMonthAtt = {};
         for (let date in attendance) {
             if (attendance[date][studentId]) {
-                delete attendance[date][studentId]; window.savedCache = {};
+                delete attendance[date][studentId]; delete window.savedCache[`att|${date}|${studentId}`];
                 const monthStr = date.substring(0, 7); // YYYY-MM
                 if(!updatesByMonthAtt[monthStr]) updatesByMonthAtt[monthStr] = {};
                 updatesByMonthAtt[monthStr][`records.${date}.${studentId}`] = firebase.firestore.FieldValue.delete();
@@ -8993,7 +8602,7 @@ window.executePermanentDelete = async function(studentId) {
         const updatesByMonthFees = {};
         for (let month in fees) {
             if (fees[month][studentId]) {
-                delete fees[month][studentId]; window.savedCache = {};
+                delete fees[month][studentId]; delete window.savedCache[`fee|${month}|${studentId}`];
                 if(!updatesByMonthFees[month]) updatesByMonthFees[month] = {};
                 updatesByMonthFees[month][`records.${month}.${studentId}`] = firebase.firestore.FieldValue.delete();
             }
@@ -9530,7 +9139,9 @@ window.fetchSalesData = async function() {
                 // Lifetime সিলেক্ট করলে সব সালের সেলস একসাথে আনবে
                 const snap = await db.collection(COLLECTION_NAME).doc(user.uid).collection('accessory_sales').get();
                 salesDataArray = [];
+                window.salesLoadedYears = new Set();
                 snap.forEach(doc => {
+                    window.salesLoadedYears.add(doc.id);
                     if (doc.data().records) {
                         salesDataArray = salesDataArray.concat(doc.data().records);
                     }
@@ -9543,6 +9154,7 @@ window.fetchSalesData = async function() {
                 } else {
                     salesDataArray = [];
                 }
+                window.salesLoadedYears = new Set([String(year)]);
             }
             // তারিখ অনুযায়ী সাজানো
             salesDataArray.sort((a,b) => new Date(b.date) - new Date(a.date));
@@ -9551,23 +9163,30 @@ window.fetchSalesData = async function() {
     window.renderSalesUI();
 };
 
+window.salesLoadedYears = new Set();
 window.syncSalesToFirebase = function() {
     const user = firebase.auth().currentUser;
-    if (user) {
-        // সাল অনুযায়ী সেলস আলাদা করে ফায়ারবেসে সেভ করা হচ্ছে
-        let salesByYear = {};
-        salesDataArray.forEach(s => {
-            const y = new Date(s.date).getFullYear().toString();
-            if(!salesByYear[y]) salesByYear[y] = [];
-            salesByYear[y].push(s);
-        });
-
-        Object.keys(salesByYear).forEach(y => {
-            db.collection(COLLECTION_NAME).doc(user.uid).collection('accessory_sales').doc(y).set({
-                records: salesByYear[y]
-            }).catch(e => console.error("Sales Sync failed", e));
-        });
-    }
+    if (!user) return;
+    const salesByYear = {};
+    window.salesLoadedYears.forEach(y => salesByYear[y] = []); // শেষ বিক্রি ডিলিট হলেও সেভ হবে
+    salesDataArray.forEach(r => {
+        const y = new Date(r.date).getFullYear().toString();
+        (salesByYear[y] || (salesByYear[y] = [])).push(r);
+    });
+    const col = db.collection(COLLECTION_NAME).doc(user.uid).collection('accessory_sales');
+    Object.keys(salesByYear).forEach(async y => {
+        try {
+            let records = salesByYear[y];
+            if (!window.salesLoadedYears.has(y)) { // লোড না হওয়া বছরের পুরনো ডেটা যেন না মোছে
+                const doc = await col.doc(y).get();
+                const ids = new Set(records.map(r => r.id));
+                const old = doc.exists ? (doc.data().records || []) : [];
+                records = records.concat(old.filter(r => !ids.has(r.id)));
+            }
+            const key = 'sales|' + y;
+            await writeIfChanged(key, records, () => col.doc(y).set({ records: sanitizeData(records) }));
+        } catch (e) { console.error("Sales Sync failed", e); }
+    });
 };
 
 window.openSaleStudentSelector = function() {
@@ -9736,41 +9355,7 @@ window.calculateSaleDue = function() {
     }
 };
 
-window.renderCart = function() {
-    const container = document.getElementById('saleCartContainer');
-    const list = document.getElementById('saleCartList');
-    const totalSpan = document.getElementById('cartTotalPrice');
 
-    if (window.saleCart.length === 0) {
-        if(container) container.style.display = 'none';
-        if(totalSpan) totalSpan.textContent = '0';
-        window.calculateSaleDue();
-        return;
-    }
-
-    if(list) list.innerHTML = '';
-    let grandTotal = 0;
-
-    window.saleCart.forEach((item, index) => {
-        grandTotal += item.price;
-        if(list) {
-            list.innerHTML += `
-                <li style="display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--border-color);">
-                    <span><b>${item.name}</b> (x${item.qty})</span>
-                    <div style="display: flex; align-items: center; gap: 10px;">
-                        <span style="font-weight: 600;">₹${item.price}</span>
-                        <button onclick="window.removeFromCart(${index})" style="background: none; border: none; color: var(--danger); cursor: pointer;"><i class="fas fa-times"></i></button>
-                    </div>
-                </li>
-            `;
-        }
-    });
-
-    if(totalSpan) totalSpan.textContent = grandTotal;
-    if(container) container.style.display = 'block';
-    
-    window.calculateSaleDue(); // কার্ট আপডেট হলে ডিউ-ও আপডেট হবে
-};
 
 window.addAccessoryDueToStudent = function(studentId, saleId, item, due) {
     let student = students.find(s => s.id == studentId);
@@ -10366,19 +9951,7 @@ window.renderInventoryDropdown = function() {
 window.currentUnitPrice = 0; 
 window.saleCart = []; 
 
-window.autoFillItemPrice = function() {
-    const inputName = document.getElementById('itemName').value.trim();
-    const item = window.stockInventory.find(i => i.name.toLowerCase() === inputName.toLowerCase());
-    
-    if (item) {
-        window.currentUnitPrice = item.price; 
-        const qty = parseInt(document.getElementById('saleQty').value) || 1;
-        document.getElementById('itemPrice').value = window.currentUnitPrice * qty;
-    } else {
-        // 🟢 ম্যাজিক ফিক্স: স্টক না মিললে দামের ঘর আর ফাঁকা (Clear) করবে না।
-        window.currentUnitPrice = 0;
-    }
-};
+
 
 window.updateSalePriceCalc = function() {
     const qty = parseInt(document.getElementById('saleQty').value) || 1;
@@ -12331,48 +11904,9 @@ window.isPastDueDate = function(monthStr) {
 // 🟢 MAGIC FIX: DASHBOARD MONTHLY/YEARLY DUE & DEFAULTERS LIST ACCURACY
 // =====================================================================
 
-window.getDueMonthsList = function(studentId) { 
-    const s = students.find(x => x.id === studentId); 
-    if (!s) return []; 
-    const dueMonths = []; 
-    const now = new Date(); 
-    let iterDate = new Date(s.joining_date);
-    if(isNaN(iterDate.getTime())) return [];
-    iterDate.setDate(1);
-    while (iterDate <= now) { 
-        const y = iterDate.getFullYear(); 
-        const m = iterDate.getMonth() + 1; 
-        const monthStr = `${y}-${m.toString().padStart(2, '0')}`; 
-        if (window.wasStudentActiveDuringMonth(s, monthStr) && fees[monthStr]?.[studentId]?.status !== 'paid') { 
-            if (window.getCalculatedDueAmount(s, monthStr) > 0) {
-                dueMonths.push(formatMonthYear(monthStr)); 
-            }
-        } 
-        iterDate.setMonth(iterDate.getMonth() + 1); 
-    } 
-    return dueMonths; 
-};
 
-window.getOldestUnpaidMonth = function(studentId, selectedMonthStr) {
-    const s = students.find(x => x.id === studentId);
-    if (!s) return selectedMonthStr;
-    let iterDate = new Date(s.joining_date);
-    if(isNaN(iterDate.getTime())) return selectedMonthStr;
-    iterDate.setDate(1); 
-    const targetDate = new Date(selectedMonthStr + '-01');
-    while (iterDate <= targetDate) {
-        const y = iterDate.getFullYear();
-        const m = iterDate.getMonth() + 1;
-        const monthStr = `${y}-${m.toString().padStart(2, '0')}`;
-        if (window.wasStudentActiveDuringMonth(s, monthStr)) {
-            if (fees[monthStr]?.[studentId]?.status !== 'paid' && window.getCalculatedDueAmount(s, monthStr) > 0) {
-                return monthStr; 
-            }
-        }
-        iterDate.setMonth(iterDate.getMonth() + 1);
-    }
-    return selectedMonthStr; 
-};
+
+
 
 // 🟢 ১. একটি মাস্টার ডিউ ক্যালকুলেটর (সবার জন্য)
 window.getCalculatedDueAmount = function(student, monthStr) {
@@ -15662,193 +15196,11 @@ window.deleteStudentExamResult = async function(studentId, examName) {
 // =========================================================================
 // 🟢 GENERATE BEAUTIFUL EXAM CERTIFICATE PDF (Text Wrapping & Layout Fix)
 // =========================================================================
-window.generateExamCertificate = async function(studentId, rank, examName, score, total, percentage) {
-    const student = students.find(s => s.id === studentId);
-    if (!student) return;
 
-    // SweetAlert Loading
-    Swal.fire({
-        title: 'Generating Certificate...',
-        text: 'Please wait',
-        allowOutsideClick: false,
-        didOpen: () => { Swal.showLoading(); }
-    });
 
-    setTimeout(async () => {
-        try {
-            const { jsPDF } = window.jspdf;
-            const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
-            const pageWidth = doc.internal.pageSize.getWidth();
-            const pageHeight = doc.internal.pageSize.getHeight();
 
-            // 🟢 ১. সুন্দর ডাবল বর্ডার (Beautiful Double Borders)
-            const margin = 15;
-            doc.setDrawColor(16, 185, 129); // Primary Green Color
-            doc.setLineWidth(3);
-            doc.rect(margin, margin, pageWidth - (margin * 2), pageHeight - (margin * 2)); // Outer thick border
-            
-            doc.setDrawColor(6, 78, 59); // Dark Green
-            doc.setLineWidth(0.5);
-            doc.rect(margin + 4, margin + 4, pageWidth - (margin * 2) - 8, pageHeight - (margin * 2) - 8); // Inner thin border
 
-            let y = margin + 18;
 
-            // 🟢 ২. ইনস্টিটিউটের নাম (TEXT WRAPPING FIX)
-            // এতে নাম বড় হলে বর্ডারের বাইরে যাবে না, অটোমেটিক দ্বিতীয় লাইনে চলে আসবে
-            const instName = typeof INSTITUTE_NAME !== 'undefined' ? INSTITUTE_NAME : "GUITAR, BASS GUITAR, PIANO, KEYBOARD, VIOLIN, MANDOLIN CLASSES";
-            doc.setFontSize(18);
-            doc.setFont("helvetica", "bold");
-            doc.setTextColor(6, 78, 59); 
-            
-            const maxTextWidth = pageWidth - (margin * 2) - 20; // বর্ডার থেকে দূরে রাখার জন্য
-            const titleLines = doc.splitTextToSize(instName.toUpperCase(), maxTextWidth);
-            doc.text(titleLines, pageWidth / 2, y, { align: 'center' });
-            
-            // লাইন কটি হলো তার ওপর ভিত্তি করে Y পজিশন বাড়ানো হলো
-            y += (titleLines.length * 8) + 6;
-
-            // 🟢 ৩. লোগো এবং জলছাপ (Logo & Watermark)
-            if (typeof instituteLogo !== 'undefined' && instituteLogo) {
-                const logoSize = 25;
-                doc.addImage(instituteLogo, 'JPEG', (pageWidth / 2) - (logoSize / 2), y, logoSize, logoSize);
-                
-                // ব্যাকগ্রাউন্ডে বড় হালকা জলছাপ (Watermark)
-                doc.saveGraphicsState();
-                doc.setGState(new doc.GState({ opacity: 0.05 }));
-                doc.addImage(instituteLogo, 'JPEG', (pageWidth / 2) - 60, (pageHeight / 2) - 50, 120, 120);
-                doc.restoreGraphicsState();
-                
-                y += logoSize + 12;
-            }
-
-            // 🟢 ৪. সার্টিফিকেটের হেডিং
-            doc.setFontSize(30);
-            doc.setTextColor(15, 23, 42); // Dark Slate
-            doc.text("CERTIFICATE OF EXCELLENCE", pageWidth / 2, y, { align: 'center' });
-            y += 12;
-
-            doc.setFontSize(14);
-            doc.setFont("helvetica", "italic");
-            doc.setTextColor(100, 116, 139);
-            doc.text("This certificate is proudly presented to", pageWidth / 2, y, { align: 'center' });
-            y += 15;
-
-            // 🟢 ৫. স্টুডেন্টের ছবি
-            if (student.photo) {
-                const photoSize = 35;
-                doc.addImage(student.photo, 'JPEG', (pageWidth / 2) - (photoSize / 2), y, photoSize, photoSize);
-                doc.setDrawColor(203, 213, 225);
-                doc.setLineWidth(1);
-                doc.rect((pageWidth / 2) - (photoSize / 2), y, photoSize, photoSize); // ছবির বর্ডার
-                y += photoSize + 15;
-            } else {
-                y += 10;
-            }
-
-            // 🟢 ৬. স্টুডেন্টের নাম
-            doc.setFontSize(32);
-            doc.setFont("helvetica", "bold");
-            doc.setTextColor(0, 0, 0);
-            doc.text(student.name, pageWidth / 2, y, { align: 'center' });
-            y += 14;
-
-            // 🟢 ৭. এক্সামের ডিটেইলস
-            doc.setFontSize(14);
-            doc.setFont("helvetica", "normal");
-            doc.setTextColor(71, 85, 105);
-            doc.text("For outstanding performance in the Exam:", pageWidth / 2, y, { align: 'center' });
-            y += 10;
-            
-            doc.setFontSize(22);
-            doc.setFont("helvetica", "bold");
-            doc.setTextColor(16, 185, 129); // Greenish
-            doc.text(`"${examName}"`, pageWidth / 2, y, { align: 'center' });
-            y += 14;
-
-            doc.setFontSize(15);
-            doc.setFont("helvetica", "normal");
-            doc.setTextColor(15, 23, 42);
-            doc.text(`Securing Rank #${rank} with a score of ${score}/${total} (${percentage}%)`, pageWidth / 2, y, { align: 'center' });
-
-            // 🟢 ৮. নিচের সিগনেচার ও তারিখ (Footer)
-            const footerY = pageHeight - margin - 20;
-            
-            doc.setFontSize(12);
-            doc.setFont("helvetica", "bold");
-            doc.setTextColor(0, 0, 0);
-            doc.text(`Date: ${new Date().toLocaleDateString('en-IN')}`, margin + 25, footerY + 5);
-
-            if (typeof authorizedSignature !== 'undefined' && authorizedSignature) {
-                doc.addImage(authorizedSignature, 'PNG', pageWidth - margin - 75, footerY - 18, 45, 18);
-            }
-            
-            doc.setDrawColor(0, 0, 0);
-            doc.setLineWidth(0.5);
-            doc.line(pageWidth - margin - 80, footerY + 2, pageWidth - margin - 20, footerY + 2);
-            
-            doc.setFontSize(11);
-            doc.setFont("helvetica", "normal");
-            doc.text("Authorized Signature", pageWidth - margin - 50, footerY + 8, { align: 'center' });
-
-            // 🟢 ৯. পিডিএফ সেভ ও শেয়ার
-            const cleanExamName = examName.replace(/[^a-zA-Z0-9]/g, '_');
-            const fileName = `Certificate_${student.name.replace(/\s+/g, '_')}_${cleanExamName}.pdf`;
-            
-            Swal.close(); // Close loading
-
-            if (navigator.canShare && navigator.share) {
-                const pdfBlob = doc.output('blob');
-                const file = new File([pdfBlob], fileName, { type: 'application/pdf' });
-                if (navigator.canShare({ files: [file] })) {
-                    try {
-                        await navigator.share({ files: [file], title: 'Exam Certificate', text: `Certificate of Excellence for ${student.name}` });
-                    } catch (err) {
-                        doc.save(fileName);
-                    }
-                } else {
-                    doc.save(fileName);
-                }
-            } else {
-                doc.save(fileName);
-            }
-            
-        } catch (error) {
-            console.error(error);
-            Swal.fire('Error', 'Could not generate certificate', 'error');
-        }
-    }, 500);
-};
-
-window.shareExamCertWA = async function() {
-    const doc = window.tempExamCertDoc; const fileName = window.tempExamCertFileName;
-    const msg = window.tempExamCertMsg; const phone = window.tempExamCertPhone;
-    const pdfBlob = doc.output('blob'); const file = new File([pdfBlob], fileName, { type: 'application/pdf' });
-    Swal.close();
-    
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        try { 
-            await navigator.share({ 
-                files: [file], 
-                title: 'Exam Certificate', 
-                text: msg 
-            }); 
-        } 
-        catch(e) { 
-            if (e.name !== 'AbortError') {
-                doc.save(fileName); 
-                if(phone) window.confirmAndSendMsg('wa', `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, msg);
-            }
-        }
-    } else {
-        doc.save(fileName); 
-        if(phone) window.confirmAndSendMsg('wa', `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, msg);
-    }
-};
-
-window.downloadExamCertOnly = function() {
-    window.tempExamCertDoc.save(window.tempExamCertFileName);
-    Swal.close();
-};
 
 // 🟢 FINAL: Send Exam Achievement Message (WhatsApp / SMS) with Confirmation
 window.sendExamRankMsg = function(type, studentId, rank, examName, score, total) {
@@ -18121,24 +17473,7 @@ if (!window.__missedBtnTimerInit) {
     }
 }
 // 🟠 আগের মাস/বছরের সমস্ত Old Dues খুঁজে বের করার ফাংশন
-window.getOldSalesDues = function() {
-    if (typeof salesDataArray === 'undefined' || !Array.isArray(salesDataArray)) return [];
-    
-    const now = new Date();
-    const curYear = now.getFullYear();
-    const curMonth = now.getMonth(); // 0 = Jan, 11 = Dec
 
-    return salesDataArray.filter(sale => {
-        const dueAmt = sale.due !== undefined ? Number(sale.due) : (Number(sale.price || 0) - Number(sale.paid || 0));
-        if (dueAmt <= 0) return false;
-
-        const d = new Date(sale.date);
-        if (isNaN(d)) return false;
-
-        // বর্তমান মাসের আগের যেকোনো মাস বা বছরের বকেয়া
-        return d.getFullYear() < curYear || (d.getFullYear() === curYear && d.getMonth() < curMonth);
-    }).sort((a, b) => new Date(a.date) - new Date(b.date)); // সবচেয়ে পুরোনো বাকি আগে দেখাবে
-};
 
 // 🟠 ১. আগের মাস/বছরের সমস্ত Old Dues খুঁজে বের করার ফাংশন
 window.getOldSalesDues = function() {
