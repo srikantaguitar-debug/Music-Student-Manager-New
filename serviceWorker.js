@@ -1,49 +1,35 @@
-const CACHE_NAME = 'music-manager-cache-v5'; // এরপর আপডেট করলে v3, v4 করে দেবেন
+const CACHE_NAME = 'music-manager-cache-v6';
+const FILES = ['./', './index.html', './style.css', './script.js'];
 
-// ১. অ্যাপ ইনস্টল হওয়ার সময় বেসিক ফাইলগুলো সেভ করবে
 self.addEventListener('install', (event) => {
-    event.waitUntil(
-        caches.open(CACHE_NAME).then((cache) => {
-            return cache.addAll([
-                '/',
-                '/index.html',
-                '/style.css',   
-                '/script.js'    
-            ]);
-        })
-    );
-    self.skipWaiting(); // 🟢 খুব জরুরি: নতুন আপডেট এলে সাথে সাথে ইনস্টল হতে বাধ্য করবে
+    event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(FILES)));
+    self.skipWaiting();
 });
 
-// ২. 🟢 নতুন ম্যাজিক: নতুন আপডেট এলে পুরনো ফাইল (যেমন v1) অটোমেটিক মুছে ফেলবে
 self.addEventListener('activate', (event) => {
-    event.waitUntil(
-        caches.keys().then((cacheNames) => {
-            return Promise.all(
-                cacheNames.map((cache) => {
-                    if (cache !== CACHE_NAME) {
-                        console.log('Clearing old cache:', cache);
-                        return caches.delete(cache);
-                    }
-                })
-            );
-        })
-    );
-    self.clients.claim(); // 🟢 খুব জরুরি: অ্যাপকে সাথে সাথে নতুন ভার্সনে শিফট করাবে
+    event.waitUntil(caches.keys().then((names) =>
+        Promise.all(names.filter((n) => n !== CACHE_NAME).map((n) => caches.delete(n)))));
+    self.clients.claim();
 });
 
-// ৩. ইন্টারনেট না থাকলে মেমরি থেকে ফাইল লোড করবে
+// cache থেকে সাথে সাথে দেখাবে, পেছনে নতুন ফাইল নামাবে। ফায়ারবেস ডেটা cache হবে না।
 self.addEventListener('fetch', (event) => {
-    event.respondWith(
-        caches.match(event.request).then((response) => {
-            return response || fetch(event.request).then((fetchResponse) => {
-                return caches.open(CACHE_NAME).then((cache) => {
-                    cache.put(event.request, fetchResponse.clone());
-                    return fetchResponse;
-                });
-            });
-        }).catch(() => {
-            console.log('Offline and resource not found in cache.');
-        })
-    );
+    const req = event.request;
+    const url = new URL(req.url);
+    const isStatic = url.origin === self.location.origin ||
+        ['www.gstatic.com', 'cdnjs.cloudflare.com', 'cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'].includes(url.hostname);
+    if (req.method !== 'GET' || !isStatic) return;
+
+    event.respondWith(caches.open(CACHE_NAME).then(async (cache) => {
+        const cached = await cache.match(req);
+        const fresh = fetch(req).then((res) => {
+            if (res.ok || res.type === 'opaque') cache.put(req, res.clone());
+            return res;
+        });
+        if (cached) {
+            event.waitUntil(fresh.catch(() => {}));
+            return cached;
+        }
+        return fresh;
+    }));
 });
