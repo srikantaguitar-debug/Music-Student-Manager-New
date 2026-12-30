@@ -1823,7 +1823,8 @@ async function initApp() {
             document.getElementById('reportMonth').value = currentMonthStr; 
             document.getElementById('reportYear').value = now.getFullYear(); 
             document.getElementById('idCardIssueDate').valueAsDate = now; 
-            document.getElementById('analyticsYear').value = now.getFullYear(); 
+            document.getElementById('analyticsYear').value = now.getFullYear();
+    document.getElementById('compareYear').value = now.getFullYear() - 1; 
             document.getElementById('compMonth1').value = prevMonthStr;
             document.getElementById('compMonth2').value = currentMonthStr;
 
@@ -3331,26 +3332,14 @@ function showFeeBreakdown(type, specificMonth = null, activeOnly = false) {
         formatMonthYear(selectedMonth), cards);
 }
 
-function showClassStudents(className) { 
-    document.getElementById('classStudentsTitle').textContent = `Students in ${className} Class`; 
-    const tableBody = document.querySelector('#classStudentsTable tbody'); 
-    const tableHead = document.querySelector('#classStudentsTable thead tr');
-    tableHead.innerHTML = '<th>ID</th><th>Student</th><th>Contact</th>'; 
-    tableBody.innerHTML = ''; 
-    
-    // স্পেস থাকলেও সব স্টুডেন্টকে খুঁজে পাওয়ার লজিক
+function showClassStudents(className) {
     const classStudents = students.filter(s => isStudentCurrentlyActive(s) && (s.class ? s.class.trim().replace(/\s+/g, ' ') : 'Unassigned') === className); 
-    
-    // 🟢 ম্যাজিক ফিক্স: getContactButtons এর বদলে getAllContactButtons দেওয়া হলো
-    classStudents.forEach(s => { 
-        tableBody.innerHTML += `<tr>
-            <td>${s.serial_no}</td>
-            <td>${getStudentHtml(s)}</td>
-            <td>${getAllContactButtons(s)}</td>
-        </tr>`; 
-    }); 
-    
-    document.getElementById('classStudentsModal').style.display = 'flex'; 
+    const cards = classStudents.map(s => {
+        const time = s.class_time && typeof formatTime12H === 'function' ? formatTime12H(s.class_time) : (s.class_time || '');
+        const info = `<i class="fas fa-phone-alt"></i> ${missedEscHtml([s.phone, s.altPhone].filter(Boolean).join(', ') || 'N/A')}<br><i class="far fa-calendar-alt"></i> ${missedEscHtml(s.class_day || 'N/A')} • <i class="far fa-clock"></i> ${missedEscHtml(time || 'N/A')}`;
+        return buildFeeCardHtml(s, true, info, getAllContactButtons(s), 'ACTIVE');
+    });
+    showCardsPopup(`${missedEscHtml(className)} Class`, 'var(--primary, #4f46e5)', 'fa-music', 'Active Students', cards);
 }
 
 function showCategoryList(type) {
@@ -5362,6 +5351,20 @@ async function generateIDCard() {
 }
 
 // ২ নম্বর রিপ্লেসমেন্ট: অ্যাটেন্ডেন্স ট্যাব ফাস্ট করার জন্য
+// প্রতিটি instrument-এর আলাদা ছবি
+function getAttInstrumentIcons(value) {
+    return value.split(/[\/,]+/).map(v => v.trim()).filter(Boolean).map(name => {
+        const n = name.toLowerCase();
+        const icon = n.includes('bass') ? '<i class="fas fa-guitar"></i>'
+            : n.includes('guitar') ? '🎸'
+            : (n.includes('keyboard') || n.includes('piano')) ? '🎹'
+            : n.includes('violin') ? '🎻'
+            : n.includes('mandolin') ? '🪕'
+            : '🎵';
+        return `${icon} ${missedEscHtml(name)}`;
+    }).join(' &nbsp; ');
+}
+
 function renderAttendance() { 
     const dateInput = document.getElementById('attendanceDate').value;
     const tableBody = document.querySelector('#attendanceTable tbody'); 
@@ -5449,14 +5452,14 @@ function renderAttendance() {
         let rowClass = checkGlobalDues(student.id) ? 'has-dues-alert' : '';
         
         tableHtml += `
-            <tr style="${highlightStyle}" class="${rowClass}">
+            <tr style="${highlightStyle}" class="att-card ${isToday ? 'class-today' : ''} ${rowClass} ${statusClass}">
                 <td>
                     ${getStudentHtml(student)}
                     <div style="font-size:11px; color:#d97706; margin-top:2px; margin-left:55px;">
-                        ${note ? '📝 ' + note : ''}
+                        ${note ? '<span class="att-note"><i class="fas fa-edit"></i> ' + missedEscHtml(note) + '</span>' : ''}
                     </div>
                 </td>
-                <td class="${statusClass}">${statusText}${instBadge}</td>
+                <td class="att-pills"><span class="att-pill ${statusClass}">● ${statusText}</span>${inst ? `<span class="att-pill att-inst">${getAttInstrumentIcons(inst)}</span>` : ''}</td>
                 <td class="action-buttons">
                     <button class="btn-success" onclick="markAttendance(${student.id}, 'present')">P</button>
                     <button class="btn-danger" onclick="markAttendance(${student.id}, 'absent')">A</button>
@@ -18195,3 +18198,94 @@ function showCardsPopup(title, color, icon, sub, cards) {
         </div>`;
     modal.style.display = 'flex';
 }
+
+// ===== সম্পূর্ণ Backup ও Restore =====
+const BACKUP_COLLECTIONS = ['students', 'attendance', 'fees', 'accessory_sales', 'practice_logs', 'active_exams'];
+// inquiries থাকে email নামের document-এ
+const inquiryRef = () => db.collection(COLLECTION_NAME).doc(firebase.auth().currentUser.email).collection('inquiries');
+const legacyImportData = importData;
+
+function ownerDoc() {
+    const user = firebase.auth().currentUser;
+    if (!user) throw new Error('Please login first.');
+    return db.collection(COLLECTION_NAME).doc(user.uid);
+}
+const packValue = (k, v) => v && typeof v === 'object' && typeof v.seconds === 'number' && typeof v.nanoseconds === 'number' ? { __ts: [v.seconds, v.nanoseconds] } : v;
+const unpackValue = (k, v) => v && v.__ts ? new firebase.firestore.Timestamp(v.__ts[0], v.__ts[1]) : v;
+
+window.exportData = async function() {
+    try {
+        if (!navigator.onLine) throw new Error('ইন্টারনেট চালু করে backup নিন।');
+        Swal.fire({ title: 'Preparing Backup...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+        const root = ownerDoc();
+        const main = await root.get({ source: 'server' });
+        const dump = { main: main.data() || {}, collections: {} };
+        for (const name of BACKUP_COLLECTIONS) {
+            const snap = await root.collection(name).get({ source: 'server' });
+            dump.collections[name] = {};
+            snap.forEach(d => dump.collections[name][d.id] = d.data());
+        }
+        dump.inquiries = {};
+        (await inquiryRef().get({ source: 'server' })).forEach(d => dump.inquiries[d.id] = d.data());
+        const sales = Object.values(dump.collections.accessory_sales).flatMap(d => d.records || []);
+        const data = {
+            students, attendance, fees, reminders, globalMaterials, salesDataArray: sales,
+            stockInventory: window.stockInventory || [], studentSerialCounter, instituteLogo, authorizedSignature,
+            app_pin: dump.main.app_pin || localStorage.getItem('app_pin') || '1234',
+            firestore: dump
+        };
+        const url = URL.createObjectURL(new Blob([JSON.stringify(data, packValue)], { type: 'application/json' }));
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `MusicClass_FullBackup_${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+        dbSet('lastBackupDate', new Date().toISOString()).catch(console.error);
+        const count = Object.keys(dump.collections.students).length;
+        Swal.fire('Backup Ready', `${count} students সহ backup ফাইল download হচ্ছে।`, 'success');
+    } catch (err) {
+        console.error(err);
+        Swal.fire('Backup Failed', err.message, 'error');
+    }
+};
+
+window.importData = async function(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    let backup;
+    try { backup = JSON.parse(await file.text(), unpackValue); }
+    catch (e) { event.target.value = ''; return Swal.fire('Error', 'Invalid backup file.', 'error'); }
+    if (!backup.firestore) return legacyImportData(event); // পুরনো ধরনের backup
+    event.target.value = '';
+    const ok = await Swal.fire({ title: 'Restore করবেন?', text: 'এখনকার সব ডেটা মুছে backup-এর ডেটা বসবে।', icon: 'warning', showCancelButton: true, confirmButtonText: 'Restore' });
+    if (!ok.isConfirmed) return;
+    try {
+        if (!navigator.onLine) throw new Error('ইন্টারনেট চালু করে restore করুন।');
+        Swal.fire({ title: 'Restoring Data...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+        const root = ownerDoc();
+        const { main, collections } = backup.firestore;
+        // আগে সব লেখা হবে, সফল হলে তবেই বাড়তি ডেটা মোছা হবে
+        for (const name of BACKUP_COLLECTIONS) {
+            const entries = Object.entries(collections[name] || {});
+            for (let i = 0; i < entries.length; i += 20) {
+                await Promise.all(entries.slice(i, i + 20).map(([id, value]) => root.collection(name).doc(id).set(value)));
+            }
+        }
+        await root.set(main);
+        for (const [id, value] of Object.entries(backup.firestore.inquiries || {})) await inquiryRef().doc(id).set(value);
+        for (const name of BACKUP_COLLECTIONS) {
+            if (!collections[name]) continue;
+            const snap = await root.collection(name).get({ source: 'server' });
+            const extra = snap.docs.filter(d => !(d.id in collections[name]));
+            await Promise.all(extra.map(d => d.ref.delete()));
+        }
+        if (backup.app_pin) localStorage.setItem('app_pin', backup.app_pin);
+        await Swal.fire('Restore Complete!', 'অ্যাপ আবার চালু হবে।', 'success');
+        location.reload();
+    } catch (err) {
+        console.error(err);
+        Swal.fire('Restore Failed', err.message + ' আবার চেষ্টা করুন।', 'error');
+    }
+};
