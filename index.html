@@ -30,7 +30,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js" defer></script>
     <script src="https://unpkg.com/html5-qrcode" defer></script>
     
-    <link rel="stylesheet" href="style.css?v=5">
+    <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <div id="initialLoader" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--bg-body); z-index: 999999; display: flex; align-items: center; justify-content: center; flex-direction: column;">
@@ -751,7 +751,7 @@
             <button class="btn-info" onclick="window.openStockModal()" style="font-size:10px; padding: 6px 8px; background: #3b82f6; border: none; border-radius: 5px; white-space: nowrap;"><i class="fas fa-boxes"></i> Stock</button>
             
             <button class="btn-warning" onclick="document.getElementById('importSalesFile').click()" style="font-size:10px; padding: 6px 8px; background: #f59e0b; border: none; border-radius: 5px; color: white; white-space: nowrap;"><i class="fas fa-upload"></i> Restore</button>
-            <input type="file" id="importSalesFile" accept=".json" style="display:none;" onchange="window.restoreSalesData(event)">
+            <input type="file" id="importSalesFile" accept=".json,.txt" style="display:none;" onchange="window.restoreSalesData(event)">
             
             <button class="btn-success" onclick="backupSalesData()" style="font-size:10px; padding: 6px 8px; background: #10b981; border: none; border-radius: 5px; white-space: nowrap;"><i class="fas fa-download"></i> Backup</button>
         </div>
@@ -938,17 +938,17 @@
 <label>Restore / Reset</label>
 
 <button class="btn-warning" onclick="secureAction(() => document.getElementById('importFile').click())" style="width:100%;"><i class="fas fa-file-upload"></i> Restore Full JSON</button>
-<input type="file" id="importFile" accept=".json" style="display: none;" onchange="importData(event)">
+<input type="file" id="importFile" accept=".json,.txt" style="display: none;" onchange="importData(event)">
 
 <button class="btn-info" onclick="secureAction(() => document.getElementById('importSingleFile').click())" style="width:100%; margin-top:10px; background: #0ea5e9;">
     <i class="fas fa-user-plus"></i> Restore 1 Student (Single Backup)
 </button>
-<input type="file" id="importSingleFile" accept=".json" style="display: none;" onchange="importSingleStudentData(event)">
+<input type="file" id="importSingleFile" accept=".json,.txt" style="display: none;" onchange="importSingleStudentData(event)">
 
 <button class="btn-info" onclick="secureAction(() => document.getElementById('importSingleFromFull').click())" style="width:100%; margin-top:10px; background: #6366f1;">
     <i class="fas fa-user-shield"></i> Restore 1 Student (Full Backup)
 </button>
-<input type="file" id="importSingleFromFull" accept=".json" style="display: none;" onchange="importSingleStudentFromFullBackup(event)">
+<input type="file" id="importSingleFromFull" accept=".json,.txt" style="display: none;" onchange="importSingleStudentFromFullBackup(event)">
 
 <button class="btn-danger" onclick="secureAction(resetApp)" style="width:100%; margin-top:15px;"><i class="fas fa-trash"></i> Factory Reset</button>
 </div>
@@ -1412,6 +1412,6 @@
     </div>
 </div>
 
-<script src="script.js?v=5"></script>
+<script src="script.js?v=7"></script>
 </body>
 </html>
