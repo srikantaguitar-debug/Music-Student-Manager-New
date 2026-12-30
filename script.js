@@ -2854,8 +2854,8 @@ async function saveBackupFile(jsonStr, fileName) {
     const txtFile = new File([jsonStr], fileName.replace(/\.json$/, '.txt'), { type: 'text/plain' });
     const canShare = !!(navigator.canShare && navigator.canShare({ files: [txtFile] }));
     const choice = await Swal.fire({
-        title: 'Backup কোথায় রাখবেন?',
-        text: canShare ? 'Share দিয়ে Files বা Drive বেছে নিন, অথবা Download করুন।' : 'এই browser-এ folder বেছে নেওয়া যায় না। ফাইলটি Downloads-এ যাবে।',
+        title: 'Where to save the backup?',
+        text: canShare ? 'Use Share to pick Files or Drive, or Download.' : 'This browser cannot open a folder picker. The file will be downloaded.',
         showCancelButton: true,
         showDenyButton: canShare,
         confirmButtonText: 'Download',
@@ -18209,7 +18209,7 @@ const unpackValue = (k, v) => v && v.__ts ? new firebase.firestore.Timestamp(v._
 
 window.exportData = async function() {
     try {
-        if (!navigator.onLine) throw new Error('ইন্টারনেট চালু করে backup নিন।');
+        if (!navigator.onLine) throw new Error('Please turn on the internet to take a backup.');
         Swal.fire({ title: 'Preparing Backup...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
         const root = ownerDoc();
         const main = await root.get({ source: 'server' });
@@ -18228,18 +18228,18 @@ window.exportData = async function() {
             app_pin: dump.main.app_pin || localStorage.getItem('app_pin') || '1234',
             firestore: dump
         };
-        const url = URL.createObjectURL(new Blob([JSON.stringify(data, packValue)], { type: 'application/json' }));
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `MusicClass_FullBackup_${new Date().toISOString().slice(0, 10)}.json`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 30000);
-        dbSet('lastBackupDate', new Date().toISOString()).catch(console.error);
+        const jsonStr = JSON.stringify(data, packValue);
+        const fileName = `MusicClass_FullBackup_${new Date().toISOString().slice(0, 10)}.json`;
         const count = Object.keys(dump.collections.students).length;
-        Swal.fire('Backup Ready', `${count} students সহ backup ফাইল download হচ্ছে।`, 'success');
+
+        // ডেটা আনতে সময় লাগে, তাই picker খোলার জন্য user-এর আরেকটা tap দরকার
+        const ready = await Swal.fire({ title: 'Backup Ready', text: `Backup with ${count} students is ready.`, icon: 'success', showCancelButton: true, confirmButtonText: 'Choose Folder & Save' });
+        if (!ready.isConfirmed) return;
+        await saveBackupFile(jsonStr, fileName);
+        dbSet('lastBackupDate', new Date().toISOString()).catch(console.error);
+        Swal.fire('Backup Complete', `Backup with ${count} students has been saved or sent.`, 'success');
     } catch (err) {
+        if (err.name === 'AbortError') return;
         console.error(err);
         Swal.fire('Backup Failed', err.message, 'error');
     }
