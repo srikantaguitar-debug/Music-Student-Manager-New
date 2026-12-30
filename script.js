@@ -2829,6 +2829,55 @@ function loadAllData() {
     }
 }
         
+// Backup কোথায় save হবে সেটা user বেছে নেবে
+async function saveBackupFile(jsonStr, fileName) {
+    const cancelled = () => new DOMException('Cancelled', 'AbortError');
+
+    // ১. সরাসরি folder বেছে save (যে browser support করে)
+    if (window.showSaveFilePicker) {
+        try {
+            const handle = await window.showSaveFilePicker({
+                suggestedName: fileName,
+                types: [{ description: 'JSON Backup File', accept: { 'application/json': ['.json'] } }],
+            });
+            const writable = await handle.createWritable();
+            await writable.write(jsonStr);
+            await writable.close();
+            return;
+        } catch (err) {
+            if (err.name === 'AbortError') throw err;
+            console.warn('Save picker failed:', err);
+        }
+    }
+
+    // ২. না হলে Share (Files / Drive) অথবা Download
+    const txtFile = new File([jsonStr], fileName.replace(/\.json$/, '.txt'), { type: 'text/plain' });
+    const canShare = !!(navigator.canShare && navigator.canShare({ files: [txtFile] }));
+    const choice = await Swal.fire({
+        title: 'Backup কোথায় রাখবেন?',
+        text: canShare ? 'Share দিয়ে Files বা Drive বেছে নিন, অথবা Download করুন।' : 'এই browser-এ folder বেছে নেওয়া যায় না। ফাইলটি Downloads-এ যাবে।',
+        showCancelButton: true,
+        showDenyButton: canShare,
+        confirmButtonText: 'Download',
+        denyButtonText: 'Share / Save to...',
+        preDeny: async () => {
+            try { await navigator.share({ files: [txtFile] }); }
+            catch (err) { return false; }
+        }
+    });
+    if (choice.isDenied) return;
+    if (!choice.isConfirmed) throw cancelled();
+
+    const url = URL.createObjectURL(new Blob([jsonStr], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 async function exportData() { 
     const currentPin = localStorage.getItem('app_pin') || await dbGet('app_pin') || '1234';
 
@@ -2851,25 +2900,7 @@ async function exportData() {
     const defaultName = `MusicClass_FullBackup_${defaultDate}.json`; 
     
     try { 
-        if (window.showSaveFilePicker) { 
-            const handle = await window.showSaveFilePicker({ 
-                suggestedName: defaultName, 
-                types: [{ description: 'JSON Backup File', accept: { 'application/json': ['.json'] }, }], 
-            }); 
-            const writable = await handle.createWritable(); 
-            await writable.write(jsonStr); 
-            await writable.close(); 
-        } else { 
-            const blob = new Blob([jsonStr], { type: "application/json" }); 
-            const url = URL.createObjectURL(blob); 
-            const a = document.createElement('a'); 
-            a.href = url; 
-            a.download = defaultName; 
-            document.body.appendChild(a); 
-            a.click(); 
-            document.body.removeChild(a); 
-            URL.revokeObjectURL(url); 
-        } 
+        await saveBackupFile(jsonStr, defaultName); 
         
         dbSet('lastBackupDate', new Date().toISOString()).catch(e => console.log('Offline backup done'));
 
@@ -8792,25 +8823,7 @@ window.exportSingleStudent = async function(studentId) {
         const safeName = student.name.replace(/[^a-z0-9]/gi, '_').toLowerCase();
         const fileName = `StudentBackup_${safeName}_${new Date().toISOString().split('T')[0]}.json`;
 
-        if (window.showSaveFilePicker) {
-            const handle = await window.showSaveFilePicker({
-                suggestedName: fileName,
-                types: [{ description: 'JSON Backup File', accept: { 'application/json': ['.json'] } }],
-            });
-            const writable = await handle.createWritable();
-            await writable.write(jsonStr);
-            await writable.close();
-        } else {
-            const blob = new Blob([jsonStr], { type: "application/json" });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = fileName;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-        }
+        await saveBackupFile(jsonStr, fileName);
 
         Swal.fire('Success!', `${student.name}'s complete data has been backed up.`, 'success');
     } catch (err) {
@@ -9747,27 +9760,8 @@ window.backupSalesData = async function() {
     const fileName = `MusicClass_Sales_Backup_${year}.json`;
 
     try {
-        if (window.showSaveFilePicker) {
-            const handle = await window.showSaveFilePicker({
-                suggestedName: fileName,
-                types: [{ description: 'JSON Backup File', accept: { 'application/json': ['.json'] } }],
-            });
-            const writable = await handle.createWritable();
-            await writable.write(jsonStr);
-            await writable.close();
-            Swal.fire({toast: true, position: 'top-end', icon: 'success', title: 'Backup Saved Successfully!', showConfirmButton: false, timer: 2000});
-        } else {
-            const blob = new Blob([jsonStr], { type: "application/json" });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = fileName;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-            Swal.fire({toast: true, position: 'top-end', icon: 'success', title: 'Backup Downloaded!', showConfirmButton: false, timer: 2000});
-        }
+        await saveBackupFile(jsonStr, fileName);
+        Swal.fire({toast: true, position: 'top-end', icon: 'success', title: 'Backup Saved!', showConfirmButton: false, timer: 2000});
     } catch (err) {
         if (err.name !== 'AbortError') {
             console.error(err);
