@@ -400,3 +400,37 @@ html, body {
     #qr-reader-box span, #qr-reader-box a { color: var(--text-main) !important; }
     #qr-reader-box button { background-color: var(--primary) !important; color: white !important; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; margin: 5px; }
     #qr-reader-box select { background: var(--bg-input) !important; color: var(--text-main) !important; border: 1px solid var(--border-color) !important; padding: 5px; border-radius: 5px; }
+/* Attendance student card (theme অনুযায়ী রং বদলায়) */
+#attendanceTable thead { display: none; }
+#attendanceTable, #attendanceTable tbody { display: block; width: 100%; }
+#attendanceTable tr.att-card { display: block; background: var(--bg-card, #fff); border: 1px solid var(--border-color, #e2e8f0) !important; border-left: 4px solid var(--primary, #4f46e5) !important; border-radius: 16px; padding: 14px; margin-bottom: 12px; }
+#attendanceTable tr.att-card.status-present { border-left-color: var(--success, #10b981) !important; }
+#attendanceTable tr.att-card.status-absent { border-left-color: var(--danger, #ef4444) !important; }
+#attendanceTable tr.att-card td { display: block; border: none; padding: 0; background: transparent; }
+#attendanceTable .student-cell { display: flex; align-items: flex-start; gap: 14px; }
+#attendanceTable .student-thumb { width: 64px; height: 64px; border-radius: 50%; border: 3px solid var(--primary, #4f46e5); object-fit: cover; }
+#attendanceTable .status-present .student-thumb { border-color: var(--success, #10b981); }
+#attendanceTable .status-absent .student-thumb { border-color: var(--danger, #ef4444); }
+#attendanceTable .student-name-link { display: block; font-size: 17px; font-weight: 700; color: var(--text-main, #111827); }
+#attendanceTable .student-phone-sub, #attendanceTable .student-time-sub { display: block; font-size: 13px; margin-top: 3px; color: var(--text-muted, #64748b); }
+#attendanceTable .student-phone-sub::before { content: "\f095"; font-family: "Font Awesome 6 Free", "Font Awesome 5 Free"; font-weight: 900; margin-right: 6px; }
+#attendanceTable .student-time-sub::before { content: "\f017"; font-family: "Font Awesome 6 Free", "Font Awesome 5 Free"; font-weight: 900; margin-right: 6px; }
+#attendanceTable .att-note { display: inline-block; margin: 8px 0 0 78px; padding: 5px 10px; font-size: 12px; color: var(--warning, #d97706); background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 8px; }
+#attendanceTable tr.att-card td.att-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+#attendanceTable .att-pill { padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 700; border: 1px solid var(--border-color, #cbd5e1); color: var(--text-muted, #64748b); }
+#attendanceTable .att-pill.status-present { color: var(--success, #10b981); border-color: var(--success, #10b981); }
+#attendanceTable .att-pill.status-absent { color: var(--danger, #ef4444); border-color: var(--danger, #ef4444); }
+#attendanceTable .att-pill.att-inst { color: var(--info, #0ea5e9); border-color: var(--info, #0ea5e9); }
+#attendanceTable tr.att-card td.action-buttons { display: flex; gap: 8px; margin-top: 12px; }
+#attendanceTable tr.att-card td.action-buttons button { flex: 1; padding: 10px 0; border-radius: 8px; font-size: 14px; font-weight: 700; }
+
+
+/* Card-এর বাঁ দিকের দাগ: নিচের rule উপরেরটাকে override করে, তাই fees due সবার শেষে */
+#attendanceTable tr.att-card.class-today { border-left: 6px solid #2563eb !important; }
+#attendanceTable tr.att-card.status-present { border-left: 6px solid #10b981 !important; }
+#attendanceTable tr.att-card.status-absent { border-left: 6px solid #facc15 !important; }
+#attendanceTable tr.att-card.has-dues-alert { border-left: 6px solid #dc2626 !important; }
+
+/* Student-এর পুরো নাম */
+#attendanceTable .student-info { flex: 1; min-width: 0; }
+#attendanceTable .student-name-link { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
