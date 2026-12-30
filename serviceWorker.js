@@ -1,5 +1,5 @@
-const CACHE_NAME = 'music-manager-cache-v6';
-const FILES = ['./', './index.html', './style.css', './script.js'];
+const CACHE_NAME = 'music-manager-cache-v13';
+const FILES = ['./', './index.html', './style.css?v=6', './script.js?v=16', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
     event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(FILES)));
@@ -17,7 +17,7 @@ self.addEventListener('fetch', (event) => {
     const req = event.request;
     const url = new URL(req.url);
     const isStatic = url.origin === self.location.origin ||
-        ['www.gstatic.com', 'cdnjs.cloudflare.com', 'cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'].includes(url.hostname);
+        ['www.gstatic.com', 'cdnjs.cloudflare.com', 'cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com', 'unpkg.com'].includes(url.hostname);
     if (req.method !== 'GET' || !isStatic) return;
 
     event.respondWith(caches.open(CACHE_NAME).then(async (cache) => {
