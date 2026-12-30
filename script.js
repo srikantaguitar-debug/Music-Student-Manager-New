@@ -1,3 +1,8 @@
+// লোকাল (ভারতীয়) সময় অনুযায়ী YYYY-MM-DD
+function localDate(d = new Date()) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+const PH_IMG = 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22%23e2e8f0%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2238%22%20r%3D%2218%22%20fill%3D%22%2394a3b8%22%2F%3E%3Cpath%20d%3D%22M18%2090a32%2028%200%200%201%2064%200z%22%20fill%3D%22%2394a3b8%22%2F%3E%3C%2Fsvg%3E';
         // --- 2. Firebase Config ---
         const firebaseConfig = {
             apiKey: "AIzaSyBDr_ANRX57trE7_1pkH2BaOeQsG0B-3LI",
@@ -387,7 +392,7 @@ window.currentStudentName = s.name; // WhatsApp মেসেজে স্টু�
                         // 🟢 মাপে ছোট করার জন্য Scale কমানো হলো
                         let scale = st.rank === 1 ? 'scale(0.90)' : 'scale(0.65)';
                         let order = st.rank === 1 ? 2 : (st.rank === 2 ? 1 : 3);
-                        let photo = st.photo || 'https://via.placeholder.com/150?text=S';
+                        let photo = st.photo || 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22%23e2e8f0%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2238%22%20r%3D%2218%22%20fill%3D%22%2394a3b8%22%2F%3E%3Cpath%20d%3D%22M18%2090a32%2028%200%200%201%2064%200z%22%20fill%3D%22%2394a3b8%22%2F%3E%3C%2Fsvg%3E';
                         
                         // 🟢 নেগেটিভ মার্জিন দিয়ে জায়গা বাঁচানো হলো যাতে স্ক্রিনের বাইরে না যায়
                         let wrapMargin = st.rank === 1 ? 'margin: 0 -5px;' : 'margin: 30px -25px 0 -25px;';
@@ -419,7 +424,7 @@ if (globalData.published_exam_ranking && globalData.published_exam_ranking.topSt
     let exCardsHtml = exData.topStudents.map(st => {
         let scale = st.rank === 1 ? 'scale(1)' : 'scale(0.80)';
         let order = st.rank === 1 ? 2 : (st.rank === 2 ? 1 : 3);
-        let photo = st.photo || 'https://via.placeholder.com/150?text=S';
+        let photo = st.photo || 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22%23e2e8f0%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2238%22%20r%3D%2218%22%20fill%3D%22%2394a3b8%22%2F%3E%3Cpath%20d%3D%22M18%2090a32%2028%200%200%201%2064%200z%22%20fill%3D%22%2394a3b8%22%2F%3E%3C%2Fsvg%3E';
         let wrapMargin = st.rank === 1 ? 'margin: 0 5px;' : 'margin: 20px -15px 0 -15px;';
         
         let rankColor = st.rank === 1 ? '#eab308' : (st.rank === 2 ? '#94a3b8' : '#d97706');
@@ -909,7 +914,7 @@ window.submitFinalExam = async function() {
         examId: exam.id,
         examName: exam.title,
         subject: exam.subject,
-        date: new Date().toISOString().split('T')[0],
+        date: localDate(),
         totalMarks: totalMarks,
         obtainedMarks: obtainedMarks,
         percentage: percentage,
@@ -1197,7 +1202,7 @@ if (globalData.published_exam_ranking && globalData.published_exam_ranking.topSt
 }
 
 let profileImageBadgeHtml = '';
-let sPhoto = s.photo || 'https://via.placeholder.com/150?text=S';
+let sPhoto = s.photo || 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22%23e2e8f0%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2238%22%20r%3D%2218%22%20fill%3D%22%2394a3b8%22%2F%3E%3Cpath%20d%3D%22M18%2090a32%2028%200%200%201%2064%200z%22%20fill%3D%22%2394a3b8%22%2F%3E%3C%2Fsvg%3E';
 
 // 🟢 নতুন নিরাপদ পপআপ ফাংশন (যাতে কোড স্ক্রিনে না ভেসে ওঠে)
 window.showExamBadgeDetails = function(rank, examName, score, total, percentage) {
@@ -1759,7 +1764,7 @@ window.loadTheme = function() {
         let isPhotoDeletedInEdit = false;
 
         function removeEditPhoto() {
-            document.getElementById('editPhotoPreview').src = 'https://via.placeholder.com/100?text=No+Photo';
+            document.getElementById('editPhotoPreview').src = 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22%23e2e8f0%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2238%22%20r%3D%2218%22%20fill%3D%22%2394a3b8%22%2F%3E%3Cpath%20d%3D%22M18%2090a32%2028%200%200%201%2064%200z%22%20fill%3D%22%2394a3b8%22%2F%3E%3C%2Fsvg%3E';
             currentEditPhotoBase64 = null; 
             isPhotoDeletedInEdit = true;
         }
@@ -2353,7 +2358,7 @@ async function submitPin() {
 async function changeAppPin() { 
     const newPin = document.getElementById('newAppPin').value; 
     
-    if (newPin.length === 4 && !isNaN(newPin)) { 
+    if (/^\d{4}$/.test(newPin)) { 
         await dbSet('app_pin', newPin); 
         
         localStorage.setItem('app_pin', newPin);
@@ -2703,8 +2708,8 @@ async function addStudent() {
             note: note,
             photo: currentPhotoBase64, 
             student_signature: currentStudentSignature, 
-            joining_date: new Date().toISOString().split('T')[0], 
-            status: { isActive: true, history: [{ status: 'Active', date: new Date().toISOString().split('T')[0], note: 'Joined' }] } 
+            joining_date: localDate(), 
+            status: { isActive: true, history: [{ status: 'Active', date: localDate(), note: 'Joined' }] } 
         }; 
 
         students.push(newStudent); 
@@ -2832,16 +2837,17 @@ function loadAllData() {
 // Backup কোথায় save হবে সেটা user বেছে নেবে
 async function saveBackupFile(jsonStr, fileName) {
     const cancelled = () => new DOMException('Cancelled', 'AbortError');
+    const payload = jsonStr instanceof Blob ? jsonStr : new Blob([jsonStr], { type: 'application/json' });
 
     // ১. সরাসরি folder বেছে save (যে browser support করে)
     if (window.showSaveFilePicker) {
         try {
             const handle = await window.showSaveFilePicker({
                 suggestedName: fileName,
-                types: [{ description: 'JSON Backup File', accept: { 'application/json': ['.json'] } }],
+                types: [{ description: 'JSON Backup File', accept: { 'application/gzip': ['.gz'], 'application/json': ['.json'] } }],
             });
             const writable = await handle.createWritable();
-            await writable.write(jsonStr);
+            await writable.write(payload);
             await writable.close();
             return;
         } catch (err) {
@@ -2851,7 +2857,7 @@ async function saveBackupFile(jsonStr, fileName) {
     }
 
     // ২. না হলে Share (Files / Drive) অথবা Download
-    const txtFile = new File([jsonStr], fileName.replace(/\.json$/, '.txt'), { type: 'text/plain' });
+    const txtFile = new File([payload], fileName, { type: payload.type || 'application/octet-stream' });
     const canShare = !!(navigator.canShare && navigator.canShare({ files: [txtFile] }));
     const choice = await Swal.fire({
         title: 'Where to save the backup?',
@@ -2868,7 +2874,7 @@ async function saveBackupFile(jsonStr, fileName) {
     if (choice.isDenied) return;
     if (!choice.isConfirmed) throw cancelled();
 
-    const url = URL.createObjectURL(new Blob([jsonStr], { type: 'application/json' }));
+    const url = URL.createObjectURL(payload);
     const a = document.createElement('a');
     a.href = url;
     a.download = fileName;
@@ -2896,7 +2902,7 @@ async function exportData() {
     }; 
     
     const jsonStr = JSON.stringify(data); 
-    const defaultDate = new Date().toISOString().split('T')[0]; 
+    const defaultDate = localDate(); 
     const defaultName = `MusicClass_FullBackup_${defaultDate}.json`; 
     
     try { 
@@ -3262,7 +3268,7 @@ function formatTime12H(timeStr) {
 }
 
 function getStudentHtml(student) { 
-    const photoSrc = student.photo ? student.photo : 'https://via.placeholder.com/40?text=S'; 
+    const photoSrc = student.photo ? student.photo : 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22%23e2e8f0%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2238%22%20r%3D%2218%22%20fill%3D%22%2394a3b8%22%2F%3E%3Cpath%20d%3D%22M18%2090a32%2028%200%200%201%2064%200z%22%20fill%3D%22%2394a3b8%22%2F%3E%3C%2Fsvg%3E'; 
     const phoneText = student.phone ? `<span class="student-phone-sub">${student.phone}</span>` : ''; 
     const formattedTime = student.class_time ? formatTime12H(student.class_time) : '';
     const dayText = student.class_day ? `<span class="student-time-sub">${student.class_day} ${formattedTime}</span>` : ''; 
@@ -3395,7 +3401,7 @@ function checkBirthday(dobString) { if (!dobString) return false; const today = 
 window.generateReminderStudentListHtml = function(studentsList) {
     let html = '';
     studentsList.forEach(s => {
-        const photoSrc = s.photo ? s.photo : 'https://via.placeholder.com/40?text=S';
+        const photoSrc = s.photo ? s.photo : 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22%23e2e8f0%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2238%22%20r%3D%2218%22%20fill%3D%22%2394a3b8%22%2F%3E%3Cpath%20d%3D%22M18%2090a32%2028%200%200%201%2064%200z%22%20fill%3D%22%2394a3b8%22%2F%3E%3C%2Fsvg%3E';
         html += `
             <div class="rem-student-item" onclick="window.selectReminderStudent('${s.id}', this)" style="display:flex; align-items:center; padding: 10px; border-bottom: 1px solid var(--border-color); cursor:pointer; transition: 0.2s; background: var(--bg-card);">
                 <img src="${photoSrc}" style="width: 35px; height: 35px; border-radius: 50%; object-fit: cover; margin-right: 12px; border: 1px solid #cbd5e1; flex-shrink: 0;">
@@ -3562,7 +3568,7 @@ window.renderReminders = function() {
         if (r.studentId) {
             const student = students.find(s => String(s.id) === String(r.studentId));
             if (student) {
-                const photoSrc = student.photo ? student.photo : 'https://via.placeholder.com/40?text=S';
+                const photoSrc = student.photo ? student.photo : 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22%23e2e8f0%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2238%22%20r%3D%2218%22%20fill%3D%22%2394a3b8%22%2F%3E%3Cpath%20d%3D%22M18%2090a32%2028%200%200%201%2064%200z%22%20fill%3D%22%2394a3b8%22%2F%3E%3C%2Fsvg%3E';
                 studentInfoHtml = `<div style="font-size: 15px; color: #0ea5e9; font-weight: 800; margin-top: 10px; display:flex; align-items:center; gap:8px;">
                     <img src="${photoSrc}" style="width: 24px; height: 24px; border-radius: 50%; object-fit: cover; border: 1px solid #cbd5e1;"> 
                     ${student.name}
@@ -3753,7 +3759,7 @@ window.renderDayWiseClasses = function(dayValue = 'tomorrow') {
         const instName = typeof INSTITUTE_NAME !== 'undefined' ? INSTITUTE_NAME : 'Music Classes';
 
         upcomingStudents.forEach(s => {
-            const photoSrc = s.photo ? s.photo : 'https://via.placeholder.com/40?text=S';
+            const photoSrc = s.photo ? s.photo : 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22%23e2e8f0%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2238%22%20r%3D%2218%22%20fill%3D%22%2394a3b8%22%2F%3E%3Cpath%20d%3D%22M18%2090a32%2028%200%200%201%2064%200z%22%20fill%3D%22%2394a3b8%22%2F%3E%3C%2Fsvg%3E';
             let timeDisplay = s.class_time ? window.formatTime12H(s.class_time) : 'your scheduled time';
             
             let phoneStr = s.phone ? s.phone.replace(/[^0-9]/g, '') : '';
@@ -5486,9 +5492,7 @@ function renderAttendance() {
             <tr style="${highlightStyle}" class="att-card ${isToday ? 'class-today' : ''} ${rowClass} ${statusClass}">
                 <td>
                     ${getStudentHtml(student)}
-                    <div style="font-size:11px; color:#d97706; margin-top:2px; margin-left:55px;">
-                        ${note ? '<span class="att-note"><i class="fas fa-edit"></i> ' + missedEscHtml(note) + '</span>' : ''}
-                    </div>
+                    ${note ? `<div class="att-note-wrap" style="font-size:11px; color:#d97706;"><span class="att-note"><i class="fas fa-edit"></i> ${missedEscHtml(note)}</span></div>` : ''}
                 </td>
                 <td class="att-pills"><span class="att-pill ${statusClass}">● ${statusText}</span>${inst ? `<span class="att-pill att-inst">${getAttInstrumentIcons(inst)}</span>` : ''}</td>
                 <td class="action-buttons">
@@ -6371,7 +6375,7 @@ if(student.photo) {
     };
 } 
 else { 
-    modalImg.src = 'https://via.placeholder.com/100?text=No+Photo'; 
+    modalImg.src = 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22%23e2e8f0%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2238%22%20r%3D%2218%22%20fill%3D%22%2394a3b8%22%2F%3E%3Cpath%20d%3D%22M18%2090a32%2028%200%200%201%2064%200z%22%20fill%3D%22%2394a3b8%22%2F%3E%3C%2Fsvg%3E'; 
     modalImg.style.cursor = 'default';
     modalImg.onclick = null; 
 }
@@ -6608,7 +6612,7 @@ async function exportToExcel() {
     const wsAttend = XLSX.utils.json_to_sheet(attendData);
     XLSX.utils.book_append_sheet(wb, wsAttend, "Attendance & Notes");
 
-    const fileName = `MusicClass_Data_${new Date().toISOString().split('T')[0]}.xlsx`;
+    const fileName = `MusicClass_Data_${localDate()}.xlsx`;
 
     try {
         if (window.showSaveFilePicker) {
@@ -6846,7 +6850,8 @@ function showAttendanceList(type) {
             showDetails: true,
             status: (status === 'present' || status === 'absent') ? status : 'unmarked',
             note: isObj ? (entry.note || '') : '',
-            isScheduled: String(st.class_day || '').includes(dayName)
+            isScheduled: String(st.class_day || '').includes(dayName),
+            activeBadge: type === 'total' ? true : undefined
         }, date);
     });
     const look = {
@@ -7381,7 +7386,7 @@ async function openAddMaterialModal(studentId) {
             title: formValues.title,
             type: formValues.type,
             link: formValues.link,
-            date: new Date().toISOString().split('T')[0]
+            date: localDate()
         });
 
         // ১. ডেটাবেসের জন্য অপেক্ষা না করে সাথে সাথে UI আপডেট করে দিন (সুপার ফাস্ট হবে)
@@ -7511,7 +7516,7 @@ async function saveGlobalMaterial() {
         category: category,
         type: type,
         link: link,
-        date: new Date().toISOString().split('T')[0]
+        date: localDate()
     };
 
     globalMaterials.push(newMaterial);
@@ -7650,7 +7655,7 @@ let tempActiveStudents = []; // সার্চিং এর জন্য ডা
 window.generateStudentListHtml = function(studentsList) {
     let html = '';
     studentsList.forEach(s => {
-        const photoSrc = s.photo ? s.photo : 'https://via.placeholder.com/40?text=S';
+        const photoSrc = s.photo ? s.photo : 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22%23e2e8f0%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2238%22%20r%3D%2218%22%20fill%3D%22%2394a3b8%22%2F%3E%3Cpath%20d%3D%22M18%2090a32%2028%200%200%201%2064%200z%22%20fill%3D%22%2394a3b8%22%2F%3E%3C%2Fsvg%3E';
         html += `
             <div class="student-select-item" onclick="selectStudentForMaterial(${s.id}, this)" style="display:flex; align-items:center; padding: 10px; border-bottom: 1px solid var(--border-color); border-left: 4px solid transparent; cursor:pointer; transition: all 0.2s; background: var(--bg-card);">
                 <img src="${photoSrc}" style="width: 38px; height: 38px; border-radius: 50%; object-fit: cover; border: 2px solid #e2e8f0; margin-right: 12px; flex-shrink: 0;">
@@ -7776,7 +7781,7 @@ async function assignMaterialToStudent(studentId, material) {
         title: material.title,
         type: material.type,
         link: material.link,
-        date: new Date().toISOString().split('T')[0]
+        date: localDate()
     });
 
     Swal.fire({
@@ -8661,7 +8666,7 @@ window.importSingleStudentFromFullBackup = function(event) {
     reader.onload = async function(e) {
         try {
             const json = e.target.result;
-            const backupData = JSON.parse(json);
+            const backupData = expandBackup(JSON.parse(json));
 
             // চেক করা হচ্ছে এটি ফুল ব্যাকআপ ফাইল কিনা
             if (!backupData || !backupData.students || !Array.isArray(backupData.students)) {
@@ -8821,7 +8826,7 @@ window.exportSingleStudent = async function(studentId) {
         // ফাইল তৈরি ও ডাউনলোড
         const jsonStr = JSON.stringify(singleBackup, null, 2);
         const safeName = student.name.replace(/[^a-z0-9]/gi, '_').toLowerCase();
-        const fileName = `StudentBackup_${safeName}_${new Date().toISOString().split('T')[0]}.json`;
+        const fileName = `StudentBackup_${safeName}_${localDate()}.json`;
 
         await saveBackupFile(jsonStr, fileName);
 
@@ -9018,7 +9023,7 @@ if (document.getElementById('editStudentNote')) {
         photoPreview.src = student.photo;
         currentEditPhotoBase64 = student.photo;
     } else {
-        photoPreview.src = 'https://via.placeholder.com/100?text=No+Photo';
+        photoPreview.src = 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22%23e2e8f0%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2238%22%20r%3D%2218%22%20fill%3D%22%2394a3b8%22%2F%3E%3Cpath%20d%3D%22M18%2090a32%2028%200%200%201%2064%200z%22%20fill%3D%22%2394a3b8%22%2F%3E%3C%2Fsvg%3E';
         currentEditPhotoBase64 = null;
     }
     isPhotoDeletedInEdit = false;
@@ -9267,14 +9272,14 @@ window.selectOutsiderCustomer = async function() {
         nameEl.innerHTML = `${guestInfo.name} <span style="font-size:10px; background:#ef4444; color:white; padding:2px 6px; border-radius:4px; margin-left:5px;">Guest</span>`;
         nameEl.style.color = "var(--text-main)";
         
-        document.getElementById('saleSelectedPhoto').src = 'https://via.placeholder.com/40?text=G';
+        document.getElementById('saleSelectedPhoto').src = 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22%23e2e8f0%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2238%22%20r%3D%2218%22%20fill%3D%22%2394a3b8%22%2F%3E%3Cpath%20d%3D%22M18%2090a32%2028%200%200%201%2064%200z%22%20fill%3D%22%2394a3b8%22%2F%3E%3C%2Fsvg%3E';
         document.getElementById('saleSelectedPhoto').style.display = 'block';
     }
 };
 window.generateSaleStudentListHtml = function(studentsList) {
     let html = '';
     studentsList.forEach(s => {
-        const photoSrc = s.photo ? s.photo : 'https://via.placeholder.com/40?text=S';
+        const photoSrc = s.photo ? s.photo : 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22%23e2e8f0%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2238%22%20r%3D%2218%22%20fill%3D%22%2394a3b8%22%2F%3E%3Cpath%20d%3D%22M18%2090a32%2028%200%200%201%2064%200z%22%20fill%3D%22%2394a3b8%22%2F%3E%3C%2Fsvg%3E';
         const safeName = s.name.replace(/'/g, "\\'");
         html += `
             <div onclick="window.selectStudentForSale(${s.id}, '${safeName}', '${photoSrc}')" style="display:flex; align-items:center; padding: 12px; border-bottom: 1px solid var(--border-color); cursor:pointer; transition: background 0.2s; background: var(--bg-card);">
@@ -10236,13 +10241,13 @@ if (sd) sd.value = sale.date ? String(sale.date).split('T')[0] : window.getToday
             nameEl.dataset.guestData = JSON.stringify({name: gName, phone: sale.guestPhone || '', address: sale.guestAddress || ''});
             nameEl.innerHTML = `<span style="color: var(--text-main); font-weight: bold;">${gName}</span> <span style="font-size:10px; background:#ef4444; color:white; padding:2px 6px; border-radius:4px; margin-left:5px; vertical-align: middle;">Guest</span>`;
         }
-        if(imgEl) { imgEl.src = 'https://via.placeholder.com/40?text=G'; imgEl.style.display = 'block'; }
+        if(imgEl) { imgEl.src = 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22%23e2e8f0%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2238%22%20r%3D%2218%22%20fill%3D%22%2394a3b8%22%2F%3E%3Cpath%20d%3D%22M18%2090a32%2028%200%200%201%2064%200z%22%20fill%3D%22%2394a3b8%22%2F%3E%3C%2Fsvg%3E'; imgEl.style.display = 'block'; }
     } else {
         const student = students.find(st => String(st.id) === String(sale.studentId));
         if(student) {
             if(sIdInput) sIdInput.value = student.id;
             if(nameEl) { nameEl.textContent = student.name; nameEl.style.color = "var(--text-main)"; nameEl.dataset.guestData = ''; }
-            if(imgEl) { imgEl.src = student.photo || 'https://via.placeholder.com/35?text=S'; imgEl.style.display = 'block'; }
+            if(imgEl) { imgEl.src = student.photo || 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22%23e2e8f0%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2238%22%20r%3D%2218%22%20fill%3D%22%2394a3b8%22%2F%3E%3Cpath%20d%3D%22M18%2090a32%2028%200%200%201%2064%200z%22%20fill%3D%22%2394a3b8%22%2F%3E%3C%2Fsvg%3E'; imgEl.style.display = 'block'; }
         }
     }
 
@@ -10652,7 +10657,7 @@ window.showSalesDuesPopup = function() {
             itemName = s.item;
         }
 
-        let studentImg = 'https://via.placeholder.com/150?text=No+Photo';
+        let studentImg = 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22%23e2e8f0%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2238%22%20r%3D%2218%22%20fill%3D%22%2394a3b8%22%2F%3E%3Cpath%20d%3D%22M18%2090a32%2028%200%200%201%2064%200z%22%20fill%3D%22%2394a3b8%22%2F%3E%3C%2Fsvg%3E';
         if (typeof students !== 'undefined' && students.length > 0) {
             const matchedStudent = students.find(st => (s.studentId && String(st.id) === String(s.studentId)) || st.name === s.studentName);
             if (matchedStudent && matchedStudent.photo) {
@@ -10978,7 +10983,7 @@ window.exportAllStudentsPDF = async function() {
             doc.text(`Page ${i} of ${pageCount}  |  Generated on: ${new Date().toLocaleDateString('en-IN')}`, pageWidth/2, pageHeight - 10, {align: 'center'});
         }
 
-        doc.save(`Student_Directory_${new Date().toISOString().split('T')[0]}.pdf`);
+        doc.save(`Student_Directory_${localDate()}.pdf`);
         Swal.close();
 
     } catch (error) {
@@ -11184,7 +11189,7 @@ window.renderPracticeLeaderboard = function() {
 
     leaderboard.forEach((item, index) => {
         const s = item.student;
-        const photoSrc = s.photo ? s.photo : 'https://via.placeholder.com/40?text=S';
+        const photoSrc = s.photo ? s.photo : 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22%23e2e8f0%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2238%22%20r%3D%2218%22%20fill%3D%22%2394a3b8%22%2F%3E%3Cpath%20d%3D%22M18%2090a32%2028%200%200%201%2064%200z%22%20fill%3D%22%2394a3b8%22%2F%3E%3C%2Fsvg%3E';
         
         let h = Math.floor(item.totalMins / 60); let m = item.totalMins % 60;
         let timeStr = h > 0 ? `${h}h ${m}m` : `${m}m`;
@@ -11658,7 +11663,7 @@ window.markAbsentContacted = async function(studentId) {
     if (studentIndex === -1) return;
 
     // বর্তমান তারিখটি সেভ করে রাখছি, যাতে পরের ১৪ দিন আর না দেখায়
-    students[studentIndex].last_absent_contacted = new Date().toISOString().split('T')[0];
+    students[studentIndex].last_absent_contacted = localDate();
 
     // Background Firebase Sync
     const user = firebase.auth().currentUser;
@@ -11703,7 +11708,7 @@ window.openStartLiveClassModal = function() {
     cbHtml += '<div id="live-student-list-container" style="text-align:left; max-height:200px; overflow-y:auto; border: 1px solid var(--border-color); border-radius: 8px; padding: 5px; background: var(--bg-card);">';
     
     activeSt.forEach(s => {
-        const photoSrc = s.photo ? s.photo : 'https://via.placeholder.com/40?text=S';
+        const photoSrc = s.photo ? s.photo : 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22%23e2e8f0%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2238%22%20r%3D%2218%22%20fill%3D%22%2394a3b8%22%2F%3E%3Cpath%20d%3D%22M18%2090a32%2028%200%200%201%2064%200z%22%20fill%3D%22%2394a3b8%22%2F%3E%3C%2Fsvg%3E';
         cbHtml += `
         <label class="live-student-item" style="display:flex; align-items:center; padding:10px; border-bottom:1px solid var(--border-color); cursor:pointer; transition: background 0.2s;">
             <input type="checkbox" class="live-student-cb" value="${s.id}" style="width:20px; height:20px; margin-right:12px; accent-color: #10b981; cursor:pointer;" onchange="window.checkSelectAllStatus()">
@@ -12486,7 +12491,7 @@ window.paySaleDue = async function(saleId) {
         // 🟢 পেমেন্ট হিস্ট্রি আপডেট করা (নতুন ডেট, অ্যামাউন্ট, মোড এবং নোট)
         if(!sale.paymentHistory) sale.paymentHistory = [];
         sale.paymentHistory.push({
-            date: new Date().toISOString().split('T')[0],
+            date: localDate(),
             amount: payAmount,
             mode: formValues.mode,
             note: formValues.note
@@ -12558,7 +12563,7 @@ window.sendProductToPortal = async function(stockId) {
         title: 'Share Product to Portal',
         html: `
             <div style="text-align:center; margin-bottom: 15px;">
-                <img src="${item.photo || 'https://via.placeholder.com/100?text=📦'}" style="width: 70px; height: 70px; border-radius: 12px; object-fit: cover; border: 2px solid var(--primary); margin-bottom: 5px;">
+                <img src="${item.photo || 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22%23e2e8f0%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2238%22%20r%3D%2218%22%20fill%3D%22%2394a3b8%22%2F%3E%3Cpath%20d%3D%22M18%2090a32%2028%200%200%201%2064%200z%22%20fill%3D%22%2394a3b8%22%2F%3E%3C%2Fsvg%3E'}" style="width: 70px; height: 70px; border-radius: 12px; object-fit: cover; border: 2px solid var(--primary); margin-bottom: 5px;">
                 <h3 style="margin:0; font-size: 15px; color: var(--text-main);">${item.name}</h3>
             </div>
             
@@ -12649,7 +12654,7 @@ window.sendProductToPortal = async function(stockId) {
 window.generatePromoStudentListHtml = function(studentsList) {
     let html = '';
     studentsList.forEach(s => {
-        const photoSrc = s.photo ? s.photo : 'https://via.placeholder.com/40?text=S';
+        const photoSrc = s.photo ? s.photo : 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22%23e2e8f0%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2238%22%20r%3D%2218%22%20fill%3D%22%2394a3b8%22%2F%3E%3Cpath%20d%3D%22M18%2090a32%2028%200%200%201%2064%200z%22%20fill%3D%22%2394a3b8%22%2F%3E%3C%2Fsvg%3E';
         html += `
             <div class="promo-student-item" onclick="window.selectPromoTarget('${s.id}', this)" style="display:flex; align-items:center; padding: 10px; border-bottom: 1px solid var(--border-color); border-left: 4px solid transparent; cursor:pointer; transition: all 0.2s; background: var(--bg-card);">
                 <img src="${photoSrc}" style="width: 38px; height: 38px; border-radius: 50%; object-fit: cover; border: 2px solid #e2e8f0; margin-right: 12px; flex-shrink: 0;">
@@ -13040,7 +13045,7 @@ window.renderStockTable = function() {
     }
 
     filteredStock.forEach(item => {
-        const photoSrc = item.photo ? item.photo : 'https://via.placeholder.com/50?text=📦';
+        const photoSrc = item.photo ? item.photo : 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22%23e2e8f0%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2238%22%20r%3D%2218%22%20fill%3D%22%2394a3b8%22%2F%3E%3Cpath%20d%3D%22M18%2090a32%2028%200%200%201%2064%200z%22%20fill%3D%22%2394a3b8%22%2F%3E%3C%2Fsvg%3E';
         const safeName = (item.name || '').replace(/'/g, "\\'"); 
         
         const buyPrice = parseFloat(item.buyPrice) || 0;
@@ -13314,7 +13319,7 @@ window.renderDashboard = function() {
         if (birthdayStudents.length > 0) { 
             birthdayList.innerHTML = ''; 
             birthdayStudents.forEach(s => { 
-                birthdayList.innerHTML += `<div style="display:flex; align-items:center; justify-content:space-between; background:var(--bg-input); padding:10px; border-radius:8px; margin-bottom:5px; border:1px solid #ffe4e6; color:var(--text-main);"><div style="display:flex; align-items:center;"><img src="${s.photo || 'https://via.placeholder.com/40?text=S'}" style="width:40px; height:40px; border-radius:50%; margin-right:10px; object-fit:cover; border: 2px solid #000 !important;"><div><strong>${s.name}</strong><br><span style="font-size:11px; color:var(--text-muted);">${s.class || 'Student'}</span></div></div><div style="display:flex; gap:5px;"><button class="btn-whatsapp btn-like" onclick="sendBirthdayWish('wa', ${s.id})"><i class="fab fa-whatsapp"></i></button><button class="btn-sms btn-like" onclick="sendBirthdayWish('sms', ${s.id})"><i class="fas fa-sms"></i></button><button class="btn-success btn-like" onclick="dismissBirthday(${s.id})" title="Dismiss"><i class="fas fa-check"></i></button></div></div>`; 
+                birthdayList.innerHTML += `<div style="display:flex; align-items:center; justify-content:space-between; background:var(--bg-input); padding:10px; border-radius:8px; margin-bottom:5px; border:1px solid #ffe4e6; color:var(--text-main);"><div style="display:flex; align-items:center;"><img src="${s.photo || 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22%23e2e8f0%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2238%22%20r%3D%2218%22%20fill%3D%22%2394a3b8%22%2F%3E%3Cpath%20d%3D%22M18%2090a32%2028%200%200%201%2064%200z%22%20fill%3D%22%2394a3b8%22%2F%3E%3C%2Fsvg%3E'}" style="width:40px; height:40px; border-radius:50%; margin-right:10px; object-fit:cover; border: 2px solid #000 !important;"><div><strong>${s.name}</strong><br><span style="font-size:11px; color:var(--text-muted);">${s.class || 'Student'}</span></div></div><div style="display:flex; gap:5px;"><button class="btn-whatsapp btn-like" onclick="sendBirthdayWish('wa', ${s.id})"><i class="fab fa-whatsapp"></i></button><button class="btn-sms btn-like" onclick="sendBirthdayWish('sms', ${s.id})"><i class="fas fa-sms"></i></button><button class="btn-success btn-like" onclick="dismissBirthday(${s.id})" title="Dismiss"><i class="fas fa-check"></i></button></div></div>`; 
             }); 
             birthdayBox.style.display = 'block'; 
         } else { 
@@ -13405,7 +13410,7 @@ window.renderDashboard = function() {
 
         longAbsentees.forEach(item => {
             const st = item.student;
-            const photoSrc = st.photo || 'https://via.placeholder.com/40?text=S';
+            const photoSrc = st.photo || 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22%23e2e8f0%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2238%22%20r%3D%2218%22%20fill%3D%22%2394a3b8%22%2F%3E%3Cpath%20d%3D%22M18%2090a32%2028%200%200%201%2064%200z%22%20fill%3D%22%2394a3b8%22%2F%3E%3C%2Fsvg%3E';
             absentHtml += `
                 <div style="display:flex; align-items:center; justify-content:space-between; background: var(--bg-input); padding:10px; border-radius:8px; border-left: 4px solid var(--danger); border-top: 1px solid var(--border-color); border-right: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color);">
                     <div style="display:flex; align-items:center; gap: 10px; cursor: pointer; flex: 1;" onclick="showStudentDetails(${st.id})">
@@ -13490,7 +13495,7 @@ window.renderDashboard = function() {
 
             pracList.innerHTML = '';
             todaysLogs.forEach(log => {
-                const photoSrc = log.studentPhoto ? log.studentPhoto : 'https://via.placeholder.com/40?text=S';
+                const photoSrc = log.studentPhoto ? log.studentPhoto : 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22%23e2e8f0%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2238%22%20r%3D%2218%22%20fill%3D%22%2394a3b8%22%2F%3E%3Cpath%20d%3D%22M18%2090a32%2028%200%200%201%2064%200z%22%20fill%3D%22%2394a3b8%22%2F%3E%3C%2Fsvg%3E';
                 pracList.innerHTML += `
                 <div style="display:flex; align-items:center; justify-content:space-between; background:var(--bg-card); padding:6px 10px; border-radius:8px; margin-bottom:6px; border:1px solid var(--border-color); border-left: 4px solid var(--primary); box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
                     <div style="display:flex; align-items:center; gap:8px;">
@@ -13542,7 +13547,7 @@ window.renderDashboard = function() {
 
         const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]; 
         const todayName = days[new Date().getDay()]; 
-        const todayStr = new Date().toISOString().split('T')[0];
+        const todayStr = localDate();
 
         const todaysReminders = reminders.filter(r => {
             if (!r.date && (!r.day || r.day === 'General')) return false; 
@@ -13576,7 +13581,7 @@ window.renderDashboard = function() {
                 if (r.studentId) {
                     const student = students.find(s => String(s.id) === String(r.studentId));
                     if (student) {
-                        const photoSrc = student.photo ? student.photo : 'https://via.placeholder.com/40?text=S';
+                        const photoSrc = student.photo ? student.photo : 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22%23e2e8f0%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2238%22%20r%3D%2218%22%20fill%3D%22%2394a3b8%22%2F%3E%3Cpath%20d%3D%22M18%2090a32%2028%200%200%201%2064%200z%22%20fill%3D%22%2394a3b8%22%2F%3E%3C%2Fsvg%3E';
                         studentNameHtml = `<div style="font-size: 15px; color: #0ea5e9; font-weight: 800; margin-top: 10px; display:flex; align-items:center; gap:8px;">
                             <img src="${photoSrc}" style="width: 24px; height: 24px; border-radius: 50%; object-fit: cover; border: 1px solid #cbd5e1;"> 
                             ${student.name}
@@ -13986,7 +13991,7 @@ if(!isNaN(iterDate.getTime())) {
 
                     const safeName = student.name || "Unknown";
                     const safeNameForJS = safeName.replace(/'/g, "\\'");
-                    const pUrl = student.photo || "https://via.placeholder.com/60?text=" + safeName.charAt(0).toUpperCase();
+                    const pUrl = student.photo || PH_IMG;
                     const safeClass = student.class || "N/A";
                     
                     const cleanPhone = student.phone ? String(student.phone).replace(/[^0-9]/g, '') : '';
@@ -14142,7 +14147,7 @@ if(!isNaN(iterDate.getTime())) {
                 }
 
                 const safeName = student.name || "Unknown";
-                const photoUrl = student.photo || "https://via.placeholder.com/60?text=" + safeName.charAt(0).toUpperCase();
+                const photoUrl = student.photo || PH_IMG;
                 const cleanPhone = student.phone ? String(student.phone).replace(/[^0-9]/g, '') : '';
                 const waPhone = cleanPhone.length === 10 ? '91' + cleanPhone : cleanPhone;
                 
@@ -14251,7 +14256,7 @@ window.openStudentReportModal = function() {
         
         // 🟢 FIX: স্টুডেন্টের নামের সাথে ছবি দেখানোর লজিক
         allMyStudentsRaw.forEach(s => {
-            const pUrl = s.photo || "https://via.placeholder.com/60?text=" + (s.name||"U").charAt(0).toUpperCase();
+            const pUrl = s.photo || PH_IMG;
             listHtml += `
                 <div class="report-student-item" data-name="${s.name}" onclick="window.selectReportStudent('${s.id}', '${s.name.replace(/'/g, "\\'")}', '${pUrl}')" style="padding: 10px; cursor:pointer; border-bottom:1px solid #eee; display:flex; align-items:center; gap:10px;">
                     <img src="${pUrl}" style="width:30px; height:30px; border-radius:50%; object-fit:cover; border: 1px solid var(--border-color);">
@@ -14552,7 +14557,7 @@ window.openCreateOnlineExamModal = function() {
     let activeSt = students.filter(s => window.isStudentCurrentlyActive(s)).sort((a,b) => a.name.localeCompare(b.name));
     
     let studentCheckboxes = activeSt.map(s => {
-        const photoSrc = s.photo ? s.photo : 'https://via.placeholder.com/40?text=S';
+        const photoSrc = s.photo ? s.photo : 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22%23e2e8f0%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2238%22%20r%3D%2218%22%20fill%3D%22%2394a3b8%22%2F%3E%3Cpath%20d%3D%22M18%2090a32%2028%200%200%201%2064%200z%22%20fill%3D%22%2394a3b8%22%2F%3E%3C%2Fsvg%3E';
         return `
         <label class="exam-student-item" style="display:flex; align-items:center; gap:12px; padding:8px 10px; border-bottom:1px dashed var(--border-color); cursor:pointer; transition:background 0.2s;">
             <input type="checkbox" class="exam-student-cb" value="${s.id}" checked style="width:18px; height:18px; accent-color:var(--primary); cursor:pointer; flex-shrink:0;">
@@ -14898,7 +14903,7 @@ window.renderExamRankingList = function(examName) {
     examResults.forEach((item, index) => {
         const s = item.student;
         const res = item.result;
-        const photoSrc = s.photo ? s.photo : 'https://via.placeholder.com/40?text=S';
+        const photoSrc = s.photo ? s.photo : 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22%23e2e8f0%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2238%22%20r%3D%2218%22%20fill%3D%22%2394a3b8%22%2F%3E%3Cpath%20d%3D%22M18%2090a32%2028%200%200%201%2064%200z%22%20fill%3D%22%2394a3b8%22%2F%3E%3C%2Fsvg%3E';
         
         let rankIcon = '';
         let borderStyle = 'border: 1px solid var(--border-color);';
@@ -15665,7 +15670,7 @@ window.fetchInquiries = async function() {
         
         const inqDateInput = document.getElementById('inqDate');
         if(inqDateInput && !inqDateInput.value) {
-            inqDateInput.value = new Date().toISOString().split('T')[0];
+            inqDateInput.value = localDate();
         }
     } catch (error) {
         console.error("Firebase Load Error:", error);
@@ -15750,11 +15755,11 @@ window.addInquiry = function() {
         name: name || 'Unknown',
         phone: phone,
         className: inqClass,
-        inquiryDate: inqDate || new Date().toISOString().split('T')[0],
+        inquiryDate: inqDate || localDate(),
         joiningDate: joinDate,
         address: address,
         note: note,
-        date: new Date().toISOString().split('T')[0],
+        date: localDate(),
         followUpCompleted: false
     };
 
@@ -15848,7 +15853,7 @@ window.editInquiry = function(id) {
     document.getElementById('inqName').value = inq.name === 'Unknown' ? '' : inq.name;
     document.getElementById('inqPhone').value = inq.phone;
     document.getElementById('inqClass').value = inq.className || '';
-    document.getElementById('inqDate').value = inq.inquiryDate || inq.date || new Date().toISOString().split('T')[0];
+    document.getElementById('inqDate').value = inq.inquiryDate || inq.date || localDate();
     document.getElementById('inqJoinDate').value = inq.joiningDate || '';
     document.getElementById('inqAddress').value = inq.address || '';
     document.getElementById('inqNote').value = inq.note || '';
@@ -15867,7 +15872,7 @@ window.cancelInquiryEdit = function() {
     document.getElementById('inqName').value = '';
     document.getElementById('inqPhone').value = '';
     document.getElementById('inqClass').value = '';
-    document.getElementById('inqDate').value = new Date().toISOString().split('T')[0];
+    document.getElementById('inqDate').value = localDate();
     document.getElementById('inqJoinDate').value = '';
     document.getElementById('inqAddress').value = '';
     document.getElementById('inqNote').value = '';
@@ -15960,7 +15965,7 @@ window.sendClassReminderWithDate = async function(type, studentId, targetDayName
     const today = new Date();
     const tomorrow = new Date(today);
     tomorrow.setDate(today.getDate() + 1);
-    const defaultDateStr = tomorrow.toISOString().split('T')[0];
+    const defaultDateStr = localDate(tomorrow);
     
     // 🟢 পপআপে দেখানোর জন্য ডিফল্ট টাইম (24-hour format needed for input type="time")
     let defaultTimeStr = "";
@@ -16281,7 +16286,7 @@ window.removeEditInstallment = function(index) {
 // নতুন কিস্তি যোগ করা
 window.addNewEditInstallment = function() {
     window.tempEditInstallments.push({
-        date: new Date().toISOString().split('T')[0],
+        date: localDate(),
         amount: 0,
         mode: 'Cash',
         note: ''
@@ -16439,7 +16444,7 @@ window.showTodaysPracticingStudentsModal = function() {
     practicedStudentIds.forEach(id => { 
         const s = students.find(student => student.id === id);
         if (s) {
-            const photoSrc = s.photo ? s.photo : 'https://via.placeholder.com/60?text=S';
+            const photoSrc = s.photo ? s.photo : 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22%23e2e8f0%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2238%22%20r%3D%2218%22%20fill%3D%22%2394a3b8%22%2F%3E%3Cpath%20d%3D%22M18%2090a32%2028%200%200%201%2064%200z%22%20fill%3D%22%2394a3b8%22%2F%3E%3C%2Fsvg%3E';
             
             let timeDisplay = ''; 
             if(s.class_time) { 
@@ -16636,41 +16641,22 @@ window.sendDashboardInquiryMsg = function(id, type, isToday) {
 };
 // 🟢 Detailed Report-এর Total / Present / Absent বক্সে ক্লিক করলে স্টুডেন্ট লিস্ট পপআপ দেখাবে
 window.showReportCategoryStudents = function(type) {
-    if (!window.currentReportStudentLists) return;
-
-    const list = window.currentReportStudentLists[type] || [];
-    const period = window.currentReportStudentLists.period || '';
-
-    let title = '';
-    if (type === 'total') title = `Total Students (${list.length}) - ${period}`;
-    else if (type === 'present') title = `Present Students (${list.length}) - ${period}`;
-    else if (type === 'absent') title = `Absent Students (${list.length}) - ${period}`;
-
-    document.getElementById('classStudentsTitle').textContent = title;
-    const tableBody = document.querySelector('#classStudentsTable tbody');
-    const tableHead = document.querySelector('#classStudentsTable thead tr');
-
-    tableHead.innerHTML = '<th>ID</th><th>Student</th><th>Contact</th>';
-    tableBody.innerHTML = '';
-
-    if (list.length === 0) {
-        tableBody.innerHTML = '<tr><td colspan="3" style="text-align:center; padding:20px;">No students found.</td></tr>';
-    } else {
-        list.forEach(s => {
-            // 🟢 স্টুডেন্টের নামে ক্লিক করলে যাতে প্রোফাইল পপআপ এই লিস্টের ওপরেই খোলে
-            const studentCellHtml = getStudentHtml(s).replace(
-                `showStudentDetails(${s.id})`,
-                `window.openStudentProfileFromReport(${s.id})`
-            );
-            tableBody.innerHTML += `<tr><td>${s.serial_no}</td><td>${studentCellHtml}</td><td>${getAllContactButtons(s)}</td></tr>`;
-        });
-    }
-
-    const modal = document.getElementById('classStudentsModal');
-    if (modal) {
-        modal.style.zIndex = '3500';
-        modal.style.display = 'flex';
-    }
+    const lists = window.currentReportStudentLists;
+    if (!lists) return;
+    const look = {
+        total: ['Total Students', 'var(--primary, #4f46e5)', 'fa-users'],
+        present: ['Present Students', 'var(--success, #10b981)', 'fa-user-check'],
+        absent: ['Absent Students', 'var(--danger, #ef4444)', 'fa-user-times']
+    }[type];
+    // Total popup-এ শুধু active student
+    const list = (lists[type] || []).filter(s => type !== 'total' || window.isStudentCurrentlyActive(s));
+    const cards = list.map(s => buildMissedStudentCardHtml({
+        student: s, showDetails: true, isScheduled: true, note: '',
+        report: { type },
+        activeBadge: type === 'total' ? true : undefined
+    }, ''));
+    showCardsPopup(look[0], look[1], look[2], lists.period, cards);
+    document.getElementById('cardsPopup').style.zIndex = '3500';
 };
 // =========================================================================
 // 🟢 MISSED CLASSES CHECKER (COMPLETE SYSTEM - REPORTS TAB + STAT POPUPS)
@@ -17029,7 +17015,7 @@ window.updateMissedFilterPillsUI = function() {
 
 function buildMissedStudentCardHtml(item, dateStr) {
     const s = item.student;
-    const photoSrc = s.photo || 'https://via.placeholder.com/40?text=S';
+    const photoSrc = s.photo || 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22%23e2e8f0%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2238%22%20r%3D%2218%22%20fill%3D%22%2394a3b8%22%2F%3E%3Cpath%20d%3D%22M18%2090a32%2028%200%200%201%2064%200z%22%20fill%3D%22%2394a3b8%22%2F%3E%3C%2Fsvg%3E';
     const timeStr = s.class_time && typeof formatTime12H === 'function' ? formatTime12H(s.class_time) : (s.class_time || '');
 
     let badgeHtml = '';
@@ -17048,6 +17034,13 @@ function buildMissedStudentCardHtml(item, dateStr) {
         badgeHtml = `<span style="background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc; padding:2px 7px; border-radius:6px; font-size:10px; font-weight:800;">NOTE ONLY</span>`;
     }
 
+    if (item.activeBadge !== undefined) {
+        borderClr = item.activeBadge ? '#10b981' : '#64748b';
+        badgeHtml = item.activeBadge
+            ? `<span style="background:#d1fae5; color:#047857; border:1px solid #6ee7b7; padding:2px 7px; border-radius:6px; font-size:10px; font-weight:800;">ACTIVE</span>`
+            : `<span style="background:#e2e8f0; color:#475569; border:1px solid #cbd5e1; padding:2px 7px; border-radius:6px; font-size:10px; font-weight:800;">INACTIVE</span>`;
+    }
+
     const extraTag = !item.isScheduled
         ? `<span style="font-size:10px; color:var(--text-muted, #64748b); margin-left:4px;">(Extra Day)</span>`
         : '';
@@ -17056,15 +17049,37 @@ function buildMissedStudentCardHtml(item, dateStr) {
         ? `<div style="font-size:11px; color:var(--text-muted, #64748b); margin-top:4px; background:var(--bg-body, #f8fafc); padding:4px 7px; border-radius:6px; border:1px dashed var(--border-color, #cbd5e1); word-break:break-word;">📝 ${missedEscHtml(item.note)}</div>`
         : '';
 
+    if (item.report) {
+        const reportType = item.report.type;
+        // The Total report lists currently active students; show ACTIVE in green,
+        // not the attendance badge (which could otherwise incorrectly say ABSENT).
+        if (reportType === 'total') {
+            borderClr = '#10b981';
+            badgeHtml = `<span style="background:#d1fae5; color:#047857; border:1px solid #6ee7b7; padding:2px 7px; border-radius:6px; font-size:10px; font-weight:800;">ACTIVE</span>`;
+        } else {
+            const present = reportType === 'present';
+            borderClr = present ? '#10b981' : '#dc2626';
+            badgeHtml = present
+                ? `<span style="background:#d1fae5; color:#047857; border:1px solid #6ee7b7; padding:2px 7px; border-radius:6px; font-size:10px; font-weight:800;">PRESENT</span>`
+                : `<span style="background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; padding:2px 7px; border-radius:6px; font-size:10px; font-weight:800;">ABSENT</span>`;
+        }
+    }
+
     const msgStatus = (item.status === 'present' || item.status === 'noteOnly') ? item.status : 'missed';
     const hasPhone = (s.phone && String(s.phone).trim() !== '') || (s.altPhone && String(s.altPhone).trim() !== '');
-    const contactBtns = hasPhone ? `
+    let contactBtns = hasPhone ? `
         <div style="display:flex; gap:6px; margin-top:8px;">
             <button type="button" onclick="window.callStudentFromMissed(${s.id})" style="flex:1; background:#059669; color:#fff; border:none; padding:6px 0; border-radius:6px; font-size:12px; font-weight:700; cursor:pointer;"><i class="fas fa-phone-alt"></i> Call</button>
             <button type="button" onclick="window.sendMissedClassMsg('wa', ${s.id}, '${dateStr}', '${msgStatus}')" style="flex:1; background:#25D366; color:#fff; border:none; padding:6px 0; border-radius:6px; font-size:12px; font-weight:700; cursor:pointer;"><i class="fab fa-whatsapp"></i> WA</button>
             <button type="button" onclick="window.sendMissedClassMsg('sms', ${s.id}, '${dateStr}', '${msgStatus}')" style="flex:1; background:#0ea5e9; color:#fff; border:none; padding:6px 0; border-radius:6px; font-size:12px; font-weight:700; cursor:pointer;"><i class="fas fa-sms"></i> SMS</button>
         </div>
     ` : `<div style="font-size:10.5px; color:var(--danger, #ef4444); margin-top:5px;">No phone number saved</div>`;
+
+    // Report popup-এ button-এর কাজ আগের মতোই (সাধারণ message)
+    if (item.report) {
+        contactBtns = contactBtns
+            .replace(/window\.sendMissedClassMsg\('(wa|sms)', [^)]*\)/g, `sendGeneralMsg('$1', ${s.id})`);
+    }
 
     return `
         <div style="background:var(--bg-card, #ffffff); border:1px solid var(--border-color, #cbd5e1); border-left:4px solid ${borderClr}; border-radius:10px; padding:10px; margin-bottom:8px; box-shadow:0 2px 4px rgba(0,0,0,0.03);">
@@ -18157,7 +18172,7 @@ function buildFeeCardHtml(s, paid, info, buttonsHtml, badge) {
     <div style="background:var(--bg-card, #ffffff); border:1px solid var(--border-color, #cbd5e1); border-left:4px solid ${color}; border-radius:10px; padding:10px; margin-bottom:10px;">
         <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
             <div onclick="const p=document.getElementById('cardsPopup'); if(p) p.style.display='none'; window.openStudentFromMissedModal(${s.id})" style="display:flex; align-items:center; gap:9px; cursor:pointer; flex:1; min-width:0;">
-                <img src="${missedEscHtml(s.photo || 'https://via.placeholder.com/40?text=S')}" style="width:38px; height:38px; border-radius:50%; object-fit:cover; flex-shrink:0;">
+                <img src="${missedEscHtml(s.photo || 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22%23e2e8f0%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2238%22%20r%3D%2218%22%20fill%3D%22%2394a3b8%22%2F%3E%3Cpath%20d%3D%22M18%2090a32%2028%200%200%201%2064%200z%22%20fill%3D%22%2394a3b8%22%2F%3E%3C%2Fsvg%3E')}" style="width:38px; height:38px; border-radius:50%; object-fit:cover; flex-shrink:0;">
                 <div style="min-width:0;">
                     <div style="font-weight:800; font-size:13.5px; color:var(--text-main, #111827);">${missedEscHtml(s.name)}</div>
                     <div style="font-size:11px; color:var(--text-muted, #64748b);">ID ${s.serial_no} • ${missedEscHtml(s.class || 'Music')}</div>
@@ -18199,6 +18214,18 @@ const BACKUP_COLLECTIONS = ['students', 'attendance', 'fees', 'accessory_sales',
 const inquiryRef = () => db.collection(COLLECTION_NAME).doc(firebase.auth().currentUser.email).collection('inquiries');
 const legacyImportData = importData;
 
+// ছোট backup থেকে students, attendance, fees, sales আবার তৈরি করা
+function expandBackup(backup) {
+    if (!backup || !backup.firestore || backup.students) return backup; // পুরনো backup যেমন আছে
+    const { main = {}, collections } = backup.firestore;
+    const merge = name => Object.assign({}, ...Object.values(collections[name] || {}).map(d => d.records || {}), main[name] || {});
+    backup.students = Object.values(collections.students || {});
+    backup.attendance = merge('attendance');
+    backup.fees = merge('fees');
+    backup.salesDataArray = Object.values(collections.accessory_sales || {}).flatMap(d => d.records || []);
+    return backup;
+}
+
 function ownerDoc() {
     const user = firebase.auth().currentUser;
     if (!user) throw new Error('Please login first.');
@@ -18207,79 +18234,281 @@ function ownerDoc() {
 const packValue = (k, v) => v && typeof v === 'object' && typeof v.seconds === 'number' && typeof v.nanoseconds === 'number' ? { __ts: [v.seconds, v.nanoseconds] } : v;
 const unpackValue = (k, v) => v && v.__ts ? new firebase.firestore.Timestamp(v.__ts[0], v.__ts[1]) : v;
 
+// GZIP backup: JSON-এর সব ডেটা lossless ভাবে কমপ্রেস হয়।
+async function gzipBackupText(text) {
+    if (!('CompressionStream' in window)) throw new Error('এই ব্রাউজারে GZIP backup সমর্থিত নয়। Chrome-এর নতুন সংস্করণ ব্যবহার করুন।');
+    const stream = new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'));
+    return new Blob([await new Response(stream).arrayBuffer()], { type: 'application/gzip' });
+}
+async function readBackupFile(file) {
+    const bytes = await file.arrayBuffer();
+    const head = new Uint8Array(bytes, 0, Math.min(2, bytes.byteLength));
+    const isGzip = file.name.toLowerCase().endsWith('.gz') || (head.length === 2 && head[0] === 0x1f && head[1] === 0x8b);
+    if (!isGzip) return new TextDecoder().decode(bytes); // পুরনো JSON backup-ও চলবে
+    if (!('DecompressionStream' in window)) throw new Error('GZIP restore-এর জন্য নতুন Chrome/Edge ব্যবহার করুন।');
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+    return await new Response(stream).text();
+}
+
 window.exportData = async function() {
+    const setProgress = (percent, label) => {
+        const bar = document.getElementById('backupProgressBar');
+        const value = document.getElementById('backupProgressValue');
+        const status = document.getElementById('backupProgressStatus');
+        if (bar) bar.style.width = `${percent}%`;
+        if (value) value.textContent = `${percent}%`;
+        if (status) status.textContent = label;
+    };
     try {
-        if (!navigator.onLine) throw new Error('Please turn on the internet to take a backup.');
-        Swal.fire({ title: 'Preparing Backup...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+        if (!navigator.onLine) throw new Error('Please turn on the internet to create a backup.');
+        Swal.fire({
+            title: 'Creating Backup',
+            html: `<div style="text-align:left;font-size:13px;margin:8px 0 12px">Please keep this window open while your data is being collected and compressed.</div>
+                <div style="height:12px;background:#e5e7eb;border-radius:20px;overflow:hidden"><div id="backupProgressBar" style="height:100%;width:0%;background:linear-gradient(90deg,#10b981,#22c55e);border-radius:20px;transition:width .25s ease"></div></div>
+                <div style="display:flex;justify-content:space-between;margin-top:8px;font-weight:700"><span id="backupProgressStatus">Starting...</span><span id="backupProgressValue">0%</span></div>`,
+            allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: false
+        });
+        setProgress(3, 'Connecting to cloud...');
         const root = ownerDoc();
         const main = await root.get({ source: 'server' });
-        const dump = { main: main.data() || {}, collections: {} };
+        if (!main.exists) throw new Error('Cloud account data was not found.');
+        const dump = { main: main.data() || {}, collections: {}, inquiries: {} };
+        const totalSteps = BACKUP_COLLECTIONS.length + 2;
+        let completed = 1;
         for (const name of BACKUP_COLLECTIONS) {
+            setProgress(Math.min(75, Math.round((completed / totalSteps) * 75)), `Collecting ${name.replace(/_/g, ' ')}...`);
             const snap = await root.collection(name).get({ source: 'server' });
             dump.collections[name] = {};
-            snap.forEach(d => dump.collections[name][d.id] = d.data());
+            snap.forEach(d => { dump.collections[name][d.id] = d.data(); });
+            completed++;
         }
-        dump.inquiries = {};
-        (await inquiryRef().get({ source: 'server' })).forEach(d => dump.inquiries[d.id] = d.data());
-        const sales = Object.values(dump.collections.accessory_sales).flatMap(d => d.records || []);
+        setProgress(78, 'Collecting inquiries...');
+        const inquirySnap = await inquiryRef().get({ source: 'server' });
+        inquirySnap.forEach(d => { dump.inquiries[d.id] = d.data(); });
+
+        const studentsMap = dump.collections.students || {};
+        const attendanceMap = dump.collections.attendance || {};
+        const feesMap = dump.collections.fees || {};
+        const salesMap = dump.collections.accessory_sales || {};
+        // Keep legacy-compatible fields, but omit the duplicate Firestore student map.
+        // The new restore rebuilds it losslessly from this `students` array.
+        delete dump.collections.students;
         const data = {
-            students, attendance, fees, reminders, globalMaterials, salesDataArray: sales,
-            stockInventory: window.stockInventory || [], studentSerialCounter, instituteLogo, authorizedSignature,
+            students: Object.entries(studentsMap).map(([id, value]) => ({ id, ...(value || {}) })),
+            attendance: Object.keys(attendanceMap).length ? attendanceMap : (dump.main.attendance || {}),
+            fees: Object.keys(feesMap).length ? feesMap : (dump.main.fees || {}),
+            reminders: reminders || [], globalMaterials: globalMaterials || [],
+            salesDataArray: Object.values(salesMap),
+            stockInventory: window.stockInventory || [], studentSerialCounter: studentSerialCounter || 1,
+            instituteLogo: instituteLogo || null, authorizedSignature: authorizedSignature || null,
             app_pin: dump.main.app_pin || localStorage.getItem('app_pin') || '1234',
+            backupFormat: 'MusicClassesManager', backupVersion: 4, createdAt: new Date().toISOString(),
             firestore: dump
         };
+        setProgress(82, 'Preparing complete data file...');
         const jsonStr = JSON.stringify(data, packValue);
-        const fileName = `MusicClass_FullBackup_${new Date().toISOString().slice(0, 10)}.json`;
-        const count = Object.keys(dump.collections.students).length;
-
-        // ডেটা আনতে সময় লাগে, তাই picker খোলার জন্য user-এর আরেকটা tap দরকার
-        const ready = await Swal.fire({ title: 'Backup Ready', text: `Backup with ${count} students is ready.`, icon: 'success', showCancelButton: true, confirmButtonText: 'Choose Folder & Save' });
-        if (!ready.isConfirmed) return;
-        await saveBackupFile(jsonStr, fileName);
+        if (!jsonStr || jsonStr.length < 2) throw new Error('Backup data could not be serialized.');
+        setProgress(86, 'Compressing data and images...');
+        const compressedBlob = await gzipBackupText(jsonStr);
+        const originalBytes = new Blob([jsonStr]).size;
+        const compressedBytes = compressedBlob.size;
+        const savedPercent = originalBytes ? Math.max(0, Math.round((1 - compressedBytes / originalBytes) * 100)) : 0;
+        const fileName = `MusicClass_FullBackup_${localDate()}.json.gz`;
+        setProgress(95, 'Backup is ready to save...');
+        const count = Object.keys(studentsMap).length;
+        const ready = await Swal.fire({
+            title: 'Backup Ready',
+            html: `Students: <b>${count}</b><br>Original size: <b>${(originalBytes / 1024 / 1024).toFixed(2)} MB</b><br>Compressed size: <b>${(compressedBytes / 1024 / 1024).toFixed(2)} MB</b><br>Size reduced: <b>${savedPercent}%</b><br><small>All collected records and embedded images are included losslessly.</small>`,
+            icon: 'success', showCancelButton: true, showDenyButton: true,
+            confirmButtonText: 'Save Compressed (.json.gz)', denyButtonText: 'Save Legacy JSON (.json)', cancelButtonText: 'Cancel'
+        });
+        if (!ready.isConfirmed && !ready.isDenied) return;
+        const legacyJson = ready.isDenied;
+        const outputName = legacyJson ? fileName.replace(/\.json\.gz$/, '.json') : fileName;
+        Swal.fire({ title: 'Saving Backup', html: `<div style="height:12px;background:#e5e7eb;border-radius:20px;overflow:hidden"><div id="backupProgressBar" style="height:100%;width:98%;background:#10b981;transition:width .25s"></div></div><div id="backupProgressStatus" style="margin-top:8px">Saving backup file...</div><b id="backupProgressValue">98%</b>`, allowOutsideClick: false, showConfirmButton: false });
+        await saveBackupFile(legacyJson ? jsonStr : compressedBlob, outputName);
         dbSet('lastBackupDate', new Date().toISOString()).catch(console.error);
-        Swal.fire('Backup Complete', `Backup with ${count} students has been saved or sent.`, 'success');
+        Swal.fire('Backup Complete', `${legacyJson ? 'Legacy JSON' : 'Compressed backup'} saved successfully. ${count} students included.`, 'success');
     } catch (err) {
         if (err.name === 'AbortError') return;
         console.error(err);
-        Swal.fire('Backup Failed', err.message, 'error');
+        Swal.fire('Backup Failed', err.message || 'An unexpected error occurred while creating the backup.', 'error');
     }
 };
-
 window.importData = async function(event) {
     const file = event.target.files[0];
     if (!file) return;
     let backup;
-    try { backup = JSON.parse(await file.text(), unpackValue); }
-    catch (e) { event.target.value = ''; return Swal.fire('Error', 'Invalid backup file.', 'error'); }
-    if (!backup.firestore) return legacyImportData(event); // পুরনো ধরনের backup
+    try { backup = JSON.parse(await readBackupFile(file), unpackValue); }
+    catch (e) { event.target.value = ''; return Swal.fire('Error', 'Backup file পড়া যায়নি: ' + e.message, 'error'); }
+    if (!backup || !backup.firestore) return legacyImportData(event); // পুরনো JSON full backup support
+    if (!backup.firestore.main || !backup.firestore.collections) { event.target.value = ''; return Swal.fire('Error', 'Backup structure অসম্পূর্ণ।', 'error'); }
     event.target.value = '';
-    const ok = await Swal.fire({ title: 'Restore করবেন?', text: 'এখনকার সব ডেটা মুছে backup-এর ডেটা বসবে।', icon: 'warning', showCancelButton: true, confirmButtonText: 'Restore' });
+    const ok = await Swal.fire({
+    title: 'Confirm Restore',
+    text: 'All current data will be replaced with the backup data. Do you want to continue?',
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonText: 'Yes, Restore Now',
+    cancelButtonText: 'Cancel',
+    confirmButtonColor: '#10b981'
+});
     if (!ok.isConfirmed) return;
     try {
         if (!navigator.onLine) throw new Error('ইন্টারনেট চালু করে restore করুন।');
-        Swal.fire({ title: 'Restoring Data...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+        // Restore Progress UI
+let restoreDone = 0;
+
+const totalRestoreTasks =
+    1 +
+    Object.values(backup.firestore.collections || {})
+        .reduce((sum, collection) => sum + Object.keys(collection || {}).length, 0) +
+    Object.keys(backup.firestore.inquiries || {}).length +
+    (Array.isArray(backup.reminders) ? 1 : 0) +
+    (Array.isArray(backup.globalMaterials) ? 1 : 0) +
+    (Array.isArray(backup.stockInventory) ? 1 : 0) +
+    4;
+
+const updateRestoreProgress = (status) => {
+    restoreDone++;
+
+    const percent = Math.min(
+        99,
+        Math.round((restoreDone / totalRestoreTasks) * 100)
+    );
+
+    const bar = document.getElementById('restore-progress-bar');
+    const number = document.getElementById('restore-percent');
+    const statusText = document.getElementById('restore-status');
+
+    if (bar) bar.style.width = percent + '%';
+    if (number) number.textContent = percent + '%';
+    if (statusText) statusText.textContent = status;
+};
+
+Swal.fire({
+    title: 'Restoring Backup...',
+    html: `
+        <div style="padding:12px 4px;">
+            <div style="font-size:42px;margin-bottom:12px;">
+                <i class="fas fa-cloud-download-alt"
+                   style="color:#10b981;animation:restorePulse 1s infinite;">
+                </i>
+            </div>
+
+            <div id="restore-percent"
+                 style="font-size:38px;font-weight:800;color:#10b981;">
+                0%
+            </div>
+
+            <div style="font-size:13px;margin:8px 0 15px;">
+                Restoring your data. Please wait...
+            </div>
+
+            <div style="height:12px;background:#e5e7eb;
+                        border-radius:20px;overflow:hidden;">
+                <div id="restore-progress-bar"
+                     style="width:0%;height:100%;
+                     background:linear-gradient(90deg,#10b981,#34d399);
+                     border-radius:20px;
+                     transition:width .35s ease;">
+                </div>
+            </div>
+
+            <div id="restore-status"
+                 style="font-size:12px;margin-top:12px;color:#64748b;">
+                Initializing restore...
+            </div>
+        </div>
+
+        <style>
+            @keyframes restorePulse {
+                0%,100% { transform:scale(1); opacity:1; }
+                50% { transform:scale(1.2); opacity:.65; }
+            }
+        </style>
+    `,
+    showConfirmButton: false,
+    allowOutsideClick: false,
+    allowEscapeKey: false
+});
         const root = ownerDoc();
-        const { main, collections } = backup.firestore;
-        // আগে সব লেখা হবে, সফল হলে তবেই বাড়তি ডেটা মোছা হবে
+        const { main } = backup.firestore;
+        const collections = backup.firestore.collections || {};
+        // Compact v4 backups store student documents once in the legacy array.
+        // Rebuild the Firestore map before writing and pruning collections.
+        if (!collections.students && Array.isArray(backup.students)) {
+            collections.students = {};
+            backup.students.forEach((student, index) => {
+                if (!student || typeof student !== 'object') return;
+                const id = String(student.id ?? student.studentId ?? student.serial_no ?? index);
+                collections.students[id] = { ...student };
+            });
+        }
+        // Write all backup records before deleting records absent from the backup.
         for (const name of BACKUP_COLLECTIONS) {
             const entries = Object.entries(collections[name] || {});
             for (let i = 0; i < entries.length; i += 20) {
-                await Promise.all(entries.slice(i, i + 20).map(([id, value]) => root.collection(name).doc(id).set(value)));
-            }
+    const chunk = entries.slice(i, i + 20);
+
+    await Promise.all(
+        chunk.map(([id, value]) =>
+            root.collection(name).doc(id).set(value)
+        )
+    );
+
+    chunk.forEach(() => updateRestoreProgress('Restoring ' + name + '...'));
+}
         }
         await root.set(main);
-        for (const [id, value] of Object.entries(backup.firestore.inquiries || {})) await inquiryRef().doc(id).set(value);
+updateRestoreProgress('Restoring main application data...');
+        for (const [id, value] of Object.entries(backup.firestore.inquiries || {})) {
+    await inquiryRef().doc(id).set(value);
+    updateRestoreProgress('Restoring inquiries...');
+}
         for (const name of BACKUP_COLLECTIONS) {
             if (!collections[name]) continue;
             const snap = await root.collection(name).get({ source: 'server' });
             const extra = snap.docs.filter(d => !(d.id in collections[name]));
-            await Promise.all(extra.map(d => d.ref.delete()));
+            for (let i = 0; i < extra.length; i += 400) {
+                const batch = db.batch(); extra.slice(i, i + 400).forEach(d => batch.delete(d.ref)); await batch.commit();
+            }
         }
+        const savedInquiryIds = backup.firestore.inquiries || {};
+        const currentInquiries = await inquiryRef().get({ source: 'server' });
+        const extraInquiries = currentInquiries.docs.filter(d => !(d.id in savedInquiryIds));
+        for (let i = 0; i < extraInquiries.length; i += 400) {
+            const batch = db.batch(); extraInquiries.slice(i, i + 400).forEach(d => batch.delete(d.ref)); await batch.commit();
+        }
+        if (Array.isArray(backup.reminders)) await dbSet('reminders', backup.reminders);
+        if (Array.isArray(backup.globalMaterials)) await dbSet('globalMaterials', backup.globalMaterials);
+        if (Array.isArray(backup.stockInventory)) await dbSet('stockData', backup.stockInventory);
+        if (backup.studentSerialCounter) await dbSet('studentSerialCounter', backup.studentSerialCounter);
+        if (backup.instituteLogo) await dbSet('instituteLogo', backup.instituteLogo);
+        if (backup.authorizedSignature) await dbSet('authorizedSignature', backup.authorizedSignature);
         if (backup.app_pin) localStorage.setItem('app_pin', backup.app_pin);
-        await Swal.fire('Restore Complete!', 'অ্যাপ আবার চালু হবে।', 'success');
-        location.reload();
+        const bar = document.getElementById('restore-progress-bar');
+const number = document.getElementById('restore-percent');
+const statusText = document.getElementById('restore-status');
+
+if (bar) bar.style.width = '100%';
+if (number) number.textContent = '100%';
+if (statusText) statusText.textContent = 'Restore completed successfully!';
+
+await Swal.fire({
+    title: 'Restore Complete!',
+    text: 'All backup data has been restored successfully. The app will now restart.',
+    icon: 'success',
+    confirmButtonText: 'OK'
+});
+
+location.reload();
     } catch (err) {
         console.error(err);
-        Swal.fire('Restore Failed', err.message + ' আবার চেষ্টা করুন।', 'error');
+        Swal.fire(
+    'Restore Failed',
+    err.message + ' Please check your internet connection and try again.',
+    'error'
+);
     }
 };
